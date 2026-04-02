@@ -1,15 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The LineageOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="org.lineageos.settings.device"
+    package="org.lineageos.mdnieservice"
     android:sharedUserId="android.uid.system">
 
+    <uses-permission android:name="android.permission.MANAGE_ACTIVITY_TASKS" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
-        android:label="@string/app_name"
-        android:theme="@style/Theme.SubSettingsBase.Expressive">
+        android:label="@string/app_name">
+
         <receiver
-            android:name="org.lineageos.settings.device.BootCompletedReceiver"
+            android:name=".BootCompletedReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
@@ -17,22 +23,8 @@
             </intent-filter>
         </receiver>
 
-        <activity
-            android:name=".AdvancedDisplayActivity"
-            android:label="@string/app_name"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="com.android.settings.action.EXTRA_SETTINGS" />
-            </intent-filter>
-            <meta-data
-                android:name="com.android.settings.category"
-                android:value="com.android.settings.category.ia.display" />
-            <meta-data
-                android:name="com.android.settings.group_key"
-                android:value="category_key_color" />
-            <meta-data
-                android:name="com.android.settings.summary"
-                android:value="@string/summary_empty" />
-        </activity>
+        <service
+            android:name=".MdnieService"
+            android:exported="false" />
     </application>
 </manifest>
