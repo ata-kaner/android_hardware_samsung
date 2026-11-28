@@ -7,6 +7,7 @@
 #define LOG_TAG "CamDev-impl"
 
 #include "CameraDevice.h"
+#include "SamsungCameraExtension.h"
 #include "convert.h"
 
 #include <cutils/trace.h>
@@ -25,6 +26,7 @@ CameraDevice::CameraDevice(
     : mModule(module),
       mCameraId(cameraId),
       mDisconnected(false),
+      mSamsungExt(createSamsungCameraExtension()),
       mCameraDeviceNames(cameraDeviceNames) {
     mCameraIdInt = atoi(mCameraId.c_str());
     // Should not reach here as provider also validate ID
@@ -77,6 +79,10 @@ ndk::ScopedAStatus CameraDevice::getCameraCharacteristics(CameraMetadata* _aidl_
                 metadata.update(ANDROID_FLASH_INFO_STRENGTH_DEFAULT_LEVEL, &defaultTorchStrength,
                                 1);
                 metadata.update(ANDROID_FLASH_INFO_STRENGTH_MAXIMUM_LEVEL, &torchStrengthLevels, 1);
+            }
+
+            if (mSamsungExt != nullptr) {
+                mSamsungExt->augmentCameraCharacteristics(mCameraId, &metadata);
             }
 
             convertToAidl(metadata.release(), _aidl_return);
@@ -401,7 +407,7 @@ ndk::ScopedAStatus CameraDevice::getTorchStrengthLevel(int32_t* _aidl_return) {
 std::shared_ptr<CameraDeviceSession> CameraDevice::createSession(
         camera3_device_t* device, const camera_metadata_t* deviceInfo,
         const std::shared_ptr<ICameraDeviceCallback>& callback) {
-    return ndk::SharedRefBase::make<CameraDeviceSession>(device, deviceInfo, callback);
+    return ndk::SharedRefBase::make<CameraDeviceSession>(device, deviceInfo, callback, mCameraId);
 }
 
 binder_status_t CameraDevice::dump(int fd, const char** args, uint32_t numArgs) {

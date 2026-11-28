@@ -1,8 +1,45 @@
 //
-// Copyright (C) 2024 The LineageOS Project
+// Copyright (C) 2024-2026 The LineageOS Project
 //
 // SPDX-License-Identifier: Apache-2.0
 //
+
+cc_library_headers {
+    name: "camera.device-extension-headers.samsung",
+    vendor_available: true,
+    export_include_dirs: ["."],
+    header_libs: [
+        "libhardware_headers.camera3_samsung",
+    ],
+    export_header_lib_headers: [
+        "libhardware_headers.camera3_samsung",
+    ],
+}
+
+cc_library_static {
+    name: "libcamera_extension_default.samsung",
+    defaults: [
+        "android.hardware.graphics.common-ndk_shared",
+        "samsung_camera3_defaults",
+    ],
+    vendor: true,
+    srcs: [
+        "SamsungCameraExtensionDefault.cpp",
+    ],
+    shared_libs: [
+        "android.hardware.camera.common-V1-ndk",
+        "android.hardware.camera.device-V1-ndk",
+        "libcamera_metadata",
+        "libutils",
+    ],
+    static_libs: [
+        "android.hardware.camera.common-helper.samsung",
+    ],
+    header_libs: [
+        "camera.device-extension-headers.samsung",
+        "libhardware_headers.camera3_samsung",
+    ],
+}
 
 cc_library_shared {
     name: "camera.device-impl.samsung",
@@ -14,6 +51,8 @@ cc_library_shared {
     srcs: [
         "CameraDevice.cpp",
         "CameraDeviceSession.cpp",
+        "SamsungCameraExtension.cpp",
+        "VendorTags.cpp",
         "convert.cpp",
     ],
     shared_libs: [
@@ -32,7 +71,10 @@ cc_library_shared {
     static_libs: [
         "android.hardware.camera.common-helper.samsung",
         "libaidlcommonsupport",
-    ],
+    ] + select(soong_config_variable("samsungCameraVars", "target_extension_library"), {
+        any @ flag_val: [flag_val],
+        default: ["libcamera_extension_default.samsung"],
+    }),
     header_libs: [
         "libhardware_headers.camera3_samsung",
     ],

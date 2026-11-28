@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include "SamsungCameraExtension.h"
 #include "convert.h"
 
 #include <CameraMetadata.h>
@@ -62,7 +63,8 @@ typedef void(callbacks_notify_t)(const struct camera3_callback_ops*, const camer
 class CameraDeviceSession : public BnCameraDeviceSession, protected camera3_callback_ops {
   public:
     CameraDeviceSession(camera3_device_t*, const camera_metadata_t* deviceInfo,
-                        const std::shared_ptr<ICameraDeviceCallback>&);
+                        const std::shared_ptr<ICameraDeviceCallback>&,
+                        const std::string& cameraId = "");
     virtual ~CameraDeviceSession();
     // Caller must use this method to check if CameraDeviceSession ctor failed
     bool isInitFailed() { return mInitFail; }
@@ -373,6 +375,9 @@ class CameraDeviceSession : public BnCameraDeviceSession, protected camera3_call
     void overrideResultForPrecaptureCancelLocked(
             const AETriggerCancelOverride& aeTriggerCancelOverride,
             ::android::hardware::camera::common::helper::CameraMetadata* settings /*out*/);
+
+    const std::string mCameraId;
+    std::unique_ptr<SamsungCameraExtension> mSamsungExt;
 
     /**
      * Static callback forwarding methods from HAL to instance

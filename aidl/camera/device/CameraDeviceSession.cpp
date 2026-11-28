@@ -47,7 +47,8 @@ buffer_handle_t CameraDeviceSession::sEmptyBuffer = nullptr;
 
 CameraDeviceSession::CameraDeviceSession(camera3_device_t* device,
                                          const camera_metadata_t* deviceInfo,
-                                         const std::shared_ptr<ICameraDeviceCallback>& callback)
+                                         const std::shared_ptr<ICameraDeviceCallback>& callback,
+                                         const std::string& cameraId)
     : camera3_callback_ops({&sProcessCaptureResult, &sNotify, nullptr, nullptr}),
       mDevice(device),
       mDeviceVersion(device->common.version),
@@ -55,7 +56,9 @@ CameraDeviceSession::CameraDeviceSession(camera3_device_t* device,
       mIsAELockAvailable(false),
       mDerivePostRawSensKey(false),
       mNumPartialResults(1),
-      mResultBatcher(callback) {
+      mResultBatcher(callback),
+      mCameraId(cameraId),
+      mSamsungExt(createSamsungCameraExtension()) {
     mDeviceInfo = deviceInfo;
     camera_metadata_entry partialResultsCount =
             mDeviceInfo.find(ANDROID_REQUEST_PARTIAL_RESULT_COUNT);
@@ -133,6 +136,10 @@ bool CameraDeviceSession::initialize() {
         return true;
     }
     mResultBatcher.setResultMetadataQueue(mResultMetadataQueue);
+
+    if (mSamsungExt != nullptr) {
+        mSamsungExt->initialize(mCameraId, mDevice);
+    }
 
     return false;
 }
@@ -889,14 +896,26 @@ ndk::ScopedAStatus CameraDeviceSession::configureStreams(
     Mutex::Autolock _sccl(mStreamConfigCounterLock);
     mStreamConfigCounter = in_requestedConfiguration.streamConfigCounter;
     std::vector<camera3_stream_t*> streams;
-    stream_list.session_parameters = paramBuffer;
+    ::android::hardware::camera::common::helper::CameraMetadata sessionParamsOverride;
+    bool sessionParamsModified =
+            (mSamsungExt != nullptr) &&
+            mSamsungExt->applySessionParameters(in_requestedConfiguration, paramBuffer,
+                                                &sessionParamsOverride);
+    stream_list.session_parameters =
+            sessionParamsModified ? sessionParamsOverride.getAndLock() : paramBuffer;
     if (!preProcessConfigurationLocked(in_requestedConfiguration, &stream_list, &streams)) {
+        if (sessionParamsModified) {
+            sessionParamsOverride.unlock(stream_list.session_parameters);
+        }
         return fromStatus(Status::INTERNAL_ERROR);
     }
 
     ATRACE_BEGIN("camera3->configure_streams");
     status_t ret = mDevice->ops->configure_streams(mDevice, &stream_list);
     ATRACE_END();
+    if (sessionParamsModified) {
+        sessionParamsOverride.unlock(stream_list.session_parameters);
+    }
 
     // In case Hal returns error most likely it was not able to release
     // the corresponding resources of the deleted streams.
@@ -1218,6 +1237,7 @@ Status CameraDeviceSession::processOneCaptureRequest(const CaptureRequest& reque
     std::vector<camera3_stream_buffer_t> outHalBufs;
     outHalBufs.resize(numOutputBufs);
     bool aeCancelTriggerNeeded = false;
+    bool settingsModified = false;
     ::android::hardware::camera::common::helper::CameraMetadata settingsOverride;
     {
         Mutex::Autolock _l(mInflightLock);
@@ -1251,7 +1271,12 @@ Status CameraDeviceSession::processOneCaptureRequest(const CaptureRequest& reque
                 halRequest, &settingsOverride /*out*/, &triggerOverride /*out*/);
         if (aeCancelTriggerNeeded) {
             mInflightAETriggerOverrides[halRequest.frame_number] = triggerOverride;
-            halRequest.settings = settingsOverride.getAndLock();
+            settingsModified = true;
+        }
+        if (mSamsungExt != nullptr &&
+            mSamsungExt->applyCaptureRequestSettings(halRequest.settings, &settingsOverride,
+                                                     settingsModified)) {
+            settingsModified = true;
         }
     }
 
@@ -1303,11 +1328,15 @@ Status CameraDeviceSession::processOneCaptureRequest(const CaptureRequest& reque
     halRequest.physcam_id = physicalCameraIds.data();
     halRequest.physcam_settings = physicalCameraSettings.data();
 
+    if (settingsModified) {
+        halRequest.settings = settingsOverride.getAndLock();
+    }
+
     ATRACE_ASYNC_BEGIN("frame capture", request.frameNumber);
     ATRACE_BEGIN("camera3->process_capture_request");
     status_t ret = mDevice->ops->process_capture_request(mDevice, &halRequest);
     ATRACE_END();
-    if (aeCancelTriggerNeeded) {
+    if (settingsModified) {
         settingsOverride.unlock(halRequest.settings);
     }
     if (ret != OK) {
@@ -1484,6 +1513,12 @@ status_t CameraDeviceSession::constructCaptureResult(CaptureResult& result,
             if (hal_result->partial_result == mNumPartialResults) {
                 mInflightAETriggerOverrides.erase(frameNumber);
             }
+        }
+
+        if (mSamsungExt != nullptr &&
+            mSamsungExt->augmentCaptureResult(hal_result->result, &mOverridenResult,
+                                              resultOverriden)) {
+            resultOverriden = true;
         }
 
         if (resultOverriden) {

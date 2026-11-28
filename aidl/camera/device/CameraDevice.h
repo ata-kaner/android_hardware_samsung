@@ -7,10 +7,13 @@
 #pragma once
 
 #include "CameraDeviceSession.h"
+#include "SamsungCameraExtension.h"
 
 #include <SamsungCameraModule.h>
 #include <aidl/android/hardware/camera/common/Status.h>
 #include <aidl/android/hardware/camera/device/BnCameraDevice.h>
+
+#include <memory>
 
 namespace android {
 namespace hardware {
@@ -80,6 +83,7 @@ class CameraDevice : public BnCameraDevice {
     bool mDisconnected;
     std::weak_ptr<CameraDeviceSession> mSession{};
     int32_t mTorchStrengthLevel = 1;
+    std::unique_ptr<SamsungCameraExtension> mSamsungExt;
 
     const SortedVector<std::pair<std::string, std::string>>& mCameraDeviceNames;
 
