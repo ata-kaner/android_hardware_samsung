@@ -26,88 +26,117 @@ void l(std::string line) {
 #endif
 }
 
-ndk::ScopedAStatus SehRadioNetworkIndication::acbInfo(int32_t type,
-                                                      const std::vector<int32_t>& acbInfo) {
+ndk::ScopedAStatus SehRadioNetworkIndication::acbInfoChanged(SehRadioIndicationType type,
+                                                             const std::vector<int32_t>& acbInfo) {
     l(__func__);
     return ndk::ScopedAStatus::ok();
 }
 
 ndk::ScopedAStatus SehRadioNetworkIndication::callDetailsChanged(
-        int32_t type, const std::vector<SehCallDetails>& callDetails) {
+        SehRadioIndicationType type, const std::vector<SehCallDetails>& callDetails) {
     l(__func__);
     return ndk::ScopedAStatus::ok();
 }
 
-ndk::ScopedAStatus SehRadioNetworkIndication::csFallback(int32_t type, int32_t state) {
+ndk::ScopedAStatus SehRadioNetworkIndication::csFallback(SehRadioIndicationType type,
+                                                         SehFallBackState state) {
     l(__func__);
     return ndk::ScopedAStatus::ok();
 }
 
-ndk::ScopedAStatus SehRadioNetworkIndication::currentNetworkScanIsrequested(int32_t type,
-                                                                            int8_t mode) {
+ndk::ScopedAStatus SehRadioNetworkIndication::currentNetworkScanIsRequested(
+        SehRadioIndicationType type, int8_t mode) {
     l(__func__);
     return ndk::ScopedAStatus::ok();
 }
 
-ndk::ScopedAStatus SehRadioNetworkIndication::eriInfoReceived(int32_t type,
+ndk::ScopedAStatus SehRadioNetworkIndication::eriInfoReceived(SehRadioIndicationType type,
                                                               const SehEriInfo& eriInfo) {
     l(__func__);
     return ndk::ScopedAStatus::ok();
 }
 
-ndk::ScopedAStatus SehRadioNetworkIndication::execute(int32_t type, const std::string& cmd) {
+ndk::ScopedAStatus SehRadioNetworkIndication::execute(SehRadioIndicationType type,
+                                                      const std::string& cmd) {
     l(__func__);
     return ndk::ScopedAStatus::ok();
 }
 
 ndk::ScopedAStatus SehRadioNetworkIndication::extendedRegistrationState(
-        int32_t type, const SehExtendedRegStateResult& state) {
+        SehRadioIndicationType type, const SehExtendedRegStateResult& state) {
     l(__func__);
     return ndk::ScopedAStatus::ok();
 }
 
 ndk::ScopedAStatus SehRadioNetworkIndication::imsPreferenceChanged(
-        int32_t type, const std::vector<int32_t>& imsPref) {
+        SehRadioIndicationType type, const std::vector<int32_t>& imsPref) {
     l(__func__);
     return ndk::ScopedAStatus::ok();
 }
 
-ndk::ScopedAStatus SehRadioNetworkIndication::needTurnOnRadioIndication(int32_t type) {
+ndk::ScopedAStatus SehRadioNetworkIndication::needTurnOnRadioIndication(
+        SehRadioIndicationType type) {
     l(__func__);
     return ndk::ScopedAStatus::ok();
 }
 
-ndk::ScopedAStatus SehRadioNetworkIndication::nrBearerAllocationChanged(int32_t type,
-                                                                        int32_t status) {
+ndk::ScopedAStatus SehRadioNetworkIndication::nrBearerAllocationChanged(
+        SehRadioIndicationType type, SehBearerStatus status) {
     l(__func__);
     return ndk::ScopedAStatus::ok();
 }
 
-ndk::ScopedAStatus SehRadioNetworkIndication::nrIconTypeChanged(int32_t type, int32_t nrIconType) {
+ndk::ScopedAStatus SehRadioNetworkIndication::nrIconTypeChanged(SehRadioIndicationType type,
+                                                                SehNrIconType nrIconType) {
     l(__func__);
     return ndk::ScopedAStatus::ok();
 }
 
-ndk::ScopedAStatus SehRadioNetworkIndication::nrNetworkTypeAdded(int32_t type,
-                                                                 int32_t nrNetworkType) {
+ndk::ScopedAStatus SehRadioNetworkIndication::nrNetworkTypeAdded(SehRadioIndicationType type,
+                                                                 SehEnableStatus status) {
     l(__func__);
     return ndk::ScopedAStatus::ok();
 }
 
 ndk::ScopedAStatus SehRadioNetworkIndication::roamingNetworkScanIsRequested(
-        int32_t type, const std::vector<uint8_t>& scanData) {
+        SehRadioIndicationType type, const std::vector<uint8_t>& scanData) {
     l(__func__);
     return ndk::ScopedAStatus::ok();
 }
 
 ndk::ScopedAStatus SehRadioNetworkIndication::signalLevelInfoChanged(
-        int32_t type, const SehSignalBar& signalBarInfo) {
+        SehRadioIndicationType type, const SehSignalBar& signalBarInfo) {
     l(__func__);
     return ndk::ScopedAStatus::ok();
 }
 
 ndk::ScopedAStatus SehRadioNetworkIndication::vendorConfigurationChanged(
-        int32_t type, const std::vector<SehVendorConfiguration>& configurations) {
+        SehRadioIndicationType type, const std::vector<SehVendorConfiguration>& configurations) {
+    l(__func__);
+    return ndk::ScopedAStatus::ok();
+}
+
+ndk::ScopedAStatus SehRadioNetworkIndication::cpaiModelUpdateNoti(SehRadioIndicationType type,
+                                                                  int32_t state) {
+    l(__func__);
+    return ndk::ScopedAStatus::ok();
+}
+
+ndk::ScopedAStatus SehRadioNetworkIndication::cpaiFeatureInfoNoti(SehRadioIndicationType type,
+                                                                  int32_t featureId) {
+    l(__func__);
+    return ndk::ScopedAStatus::ok();
+}
+
+ndk::ScopedAStatus SehRadioNetworkIndication::cpaiDataGatheringNoti(
+        SehRadioIndicationType type, int32_t featureId, const std::vector<uint8_t>& data) {
+    l(__func__);
+    return ndk::ScopedAStatus::ok();
+}
+
+ndk::ScopedAStatus SehRadioNetworkIndication::cpaiDevAppMessageNoti(
+        SehRadioIndicationType type, int32_t msgId, int32_t subId,
+        const std::vector<uint8_t>& data) {
     l(__func__);
     return ndk::ScopedAStatus::ok();
 }

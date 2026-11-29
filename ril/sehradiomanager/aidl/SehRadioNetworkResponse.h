@@ -20,7 +20,7 @@ class SehRadioNetworkResponse : public BnSehRadioNetworkResponse {
   public:
     ndk::ScopedAStatus emergencyControlResponse(const SehRadioResponseInfo& info) override;
     ndk::ScopedAStatus emergencySearchResponse(const SehRadioResponseInfo& info,
-                                               int respEmergencySearch) override;
+                                               int32_t respEmergencySearch) override;
     ndk::ScopedAStatus getAvailableNetworksResponse(
             const SehRadioResponseInfo& info,
             const std::vector<SehOperatorInfo>& networksInfo) override;
@@ -30,8 +30,9 @@ class SehRadioNetworkResponse : public BnSehRadioNetworkResponse {
     ndk::ScopedAStatus getDisable2gResponse(const SehRadioResponseInfo& info,
                                             int32_t isDisable) override;
     ndk::ScopedAStatus getNrIconTypeResponse(const SehRadioResponseInfo& info,
-                                             int32_t nrIconType) override;
-    ndk::ScopedAStatus getNrModeResponse(const SehRadioResponseInfo& info, int32_t nrMode) override;
+                                             SehNrIconType nrIconType) override;
+    ndk::ScopedAStatus getNrModeResponse(const SehRadioResponseInfo& info,
+                                         SehNrMode nrMode) override;
     ndk::ScopedAStatus getPreferredNetworkListResponse(
             const SehRadioResponseInfo& info,
             const std::vector<SehPreferredNetworkInfo>& infos) override;
@@ -40,7 +41,7 @@ class SehRadioNetworkResponse : public BnSehRadioNetworkResponse {
             const std::vector<SehRoamingNetworkInfo>& networkInfo) override;
     ndk::ScopedAStatus getVendorSpecificConfigurationResponse(
             const SehRadioResponseInfo& info,
-            const SehVendorConfiguration& configurations) override;
+            const std::vector<SehVendorConfiguration>& configurations) override;
     ndk::ScopedAStatus selectCsgManualResponse(const SehRadioResponseInfo& info) override;
     ndk::ScopedAStatus sendEncodedUssdResponse(const SehRadioResponseInfo& info) override;
     ndk::ScopedAStatus sendRequestRawResponse(const SehRadioResponseInfo& info,
@@ -58,6 +59,17 @@ class SehRadioNetworkResponse : public BnSehRadioNetworkResponse {
     ndk::ScopedAStatus setScanResultViaBLEResponse(const SehRadioResponseInfo& info) override;
     ndk::ScopedAStatus setVendorSpecificConfigurationResponse(
             const SehRadioResponseInfo& info) override;
+    ndk::ScopedAStatus getCpaiModelVersionResponse(const SehRadioResponseInfo& info,
+                                                   int32_t version, int32_t status,
+                                                   const std::vector<uint8_t>& data) override;
+    ndk::ScopedAStatus execCpaiModelUpdateResponse(const SehRadioResponseInfo& info) override;
+    ndk::ScopedAStatus getCpaiFeatureInfoResponse(const SehRadioResponseInfo& info,
+                                                  int32_t featureId, int32_t status,
+                                                  const std::vector<uint8_t>& data) override;
+    ndk::ScopedAStatus cfrmCpaiFeatureInfoResponse(const SehRadioResponseInfo& info) override;
+    ndk::ScopedAStatus setCpaiDataGatheringResponse(const SehRadioResponseInfo& info) override;
+    ndk::ScopedAStatus evtCpaiDataGatheringResponse(const SehRadioResponseInfo& info) override;
+    ndk::ScopedAStatus setCpaiDevAppMessageResponse(const SehRadioResponseInfo& info) override;
 };
 
 }  // namespace implementation

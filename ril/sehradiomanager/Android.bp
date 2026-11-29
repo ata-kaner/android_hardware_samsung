@@ -25,6 +25,7 @@ cc_binary {
         "vendor.samsung.hardware.radio@2.0",
         "vendor.samsung.hardware.radio@2.1",
         "vendor.samsung.hardware.radio@2.2",
+        "vendor.samsung.hardware.radio-V1-ndk",
         "vendor.samsung.hardware.radio.network-V1-ndk",
     ],
     cflags: ["-Wno-unused-parameter"],

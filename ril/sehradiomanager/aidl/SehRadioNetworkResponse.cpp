@@ -20,7 +20,7 @@ ndk::ScopedAStatus SehRadioNetworkResponse::emergencyControlResponse(
 }
 
 ndk::ScopedAStatus SehRadioNetworkResponse::emergencySearchResponse(
-        const SehRadioResponseInfo& info, int respEmergencySearch) {
+        const SehRadioResponseInfo& info, int32_t respEmergencySearch) {
     return ndk::ScopedAStatus::ok();
 }
 
@@ -45,12 +45,12 @@ ndk::ScopedAStatus SehRadioNetworkResponse::getDisable2gResponse(const SehRadioR
 }
 
 ndk::ScopedAStatus SehRadioNetworkResponse::getNrIconTypeResponse(const SehRadioResponseInfo& info,
-                                                                  int32_t nrIconType) {
+                                                                  SehNrIconType nrIconType) {
     return ndk::ScopedAStatus::ok();
 }
 
 ndk::ScopedAStatus SehRadioNetworkResponse::getNrModeResponse(const SehRadioResponseInfo& info,
-                                                              int32_t nrMode) {
+                                                              SehNrMode nrMode) {
     return ndk::ScopedAStatus::ok();
 }
 
@@ -65,7 +65,8 @@ ndk::ScopedAStatus SehRadioNetworkResponse::getRoamingNetworkInfoViaBLEResponse(
 }
 
 ndk::ScopedAStatus SehRadioNetworkResponse::getVendorSpecificConfigurationResponse(
-        const SehRadioResponseInfo& info, const SehVendorConfiguration& configurations) {
+        const SehRadioResponseInfo& info,
+        const std::vector<SehVendorConfiguration>& configurations) {
     return ndk::ScopedAStatus::ok();
 }
 
@@ -123,6 +124,43 @@ ndk::ScopedAStatus SehRadioNetworkResponse::setScanResultViaBLEResponse(
 }
 
 ndk::ScopedAStatus SehRadioNetworkResponse::setVendorSpecificConfigurationResponse(
+        const SehRadioResponseInfo& info) {
+    return ndk::ScopedAStatus::ok();
+}
+
+ndk::ScopedAStatus SehRadioNetworkResponse::getCpaiModelVersionResponse(
+        const SehRadioResponseInfo& info, int32_t version, int32_t status,
+        const std::vector<uint8_t>& data) {
+    return ndk::ScopedAStatus::ok();
+}
+
+ndk::ScopedAStatus SehRadioNetworkResponse::execCpaiModelUpdateResponse(
+        const SehRadioResponseInfo& info) {
+    return ndk::ScopedAStatus::ok();
+}
+
+ndk::ScopedAStatus SehRadioNetworkResponse::getCpaiFeatureInfoResponse(
+        const SehRadioResponseInfo& info, int32_t featureId, int32_t status,
+        const std::vector<uint8_t>& data) {
+    return ndk::ScopedAStatus::ok();
+}
+
+ndk::ScopedAStatus SehRadioNetworkResponse::cfrmCpaiFeatureInfoResponse(
+        const SehRadioResponseInfo& info) {
+    return ndk::ScopedAStatus::ok();
+}
+
+ndk::ScopedAStatus SehRadioNetworkResponse::setCpaiDataGatheringResponse(
+        const SehRadioResponseInfo& info) {
+    return ndk::ScopedAStatus::ok();
+}
+
+ndk::ScopedAStatus SehRadioNetworkResponse::evtCpaiDataGatheringResponse(
+        const SehRadioResponseInfo& info) {
+    return ndk::ScopedAStatus::ok();
+}
+
+ndk::ScopedAStatus SehRadioNetworkResponse::setCpaiDevAppMessageResponse(
         const SehRadioResponseInfo& info) {
     return ndk::ScopedAStatus::ok();
 }
