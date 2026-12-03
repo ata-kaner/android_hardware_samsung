@@ -19,6 +19,7 @@ extern "C" {
 #include <fstream>
 #include <iostream>
 #include <map>
+#include <sstream>
 #include <thread>
 
 #include <linux/input.h>
@@ -131,6 +132,7 @@ Vibrator::Vibrator() {
         }
     }
     mHasTimedOutIntensity = nodeExists(VIBRATOR_INTENSITY_PATH);
+    mHasTimedOutHapticEngine = nodeExists(VIBRATOR_HAPTIC_ENGINE_PATH);
     mHasTimedOutEffect = nodeExists(VIBRATOR_CP_TRIGGER_PATH);
 }
 
@@ -222,6 +224,7 @@ ndk::ScopedAStatus Vibrator::perform(Effect effect, EffectStrength strength,
             uploadFFEffect({0, effectSpec.id}, 0);
         }
         ms = effectSpec.durationMs;
+        status = activate(ms);
     } else if (mHasTimedOutEffect) {
         if (!CP_TRIGGER_EFFECTS.contains(effect)) {
             return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
@@ -229,19 +232,50 @@ ndk::ScopedAStatus Vibrator::perform(Effect effect, EffectStrength strength,
         const HapticEffectSpec& effectSpec = CP_TRIGGER_EFFECTS.at(effect);
         writeNode(VIBRATOR_CP_TRIGGER_PATH, effectSpec.id);
         ms = effectSpec.durationMs;
+        status = activate(1000);
+    } else if (mHasTimedOutHapticEngine) {
+        int intAmp = static_cast<int>(amplitude * INTENSITY_MAX);
+        switch (effect) {
+            case Effect::CLICK:
+                ms = 17;
+                status = activate(7);
+                break;
+            case Effect::DOUBLE_CLICK:
+                ms = 95;
+                performEffectDoubleClick();
+                status = ndk::ScopedAStatus::ok();
+                break;
+            case Effect::TICK:
+            case Effect::TEXTURE_TICK:
+                ms = 17;
+                status = performHapticEngine(7, intAmp, 2050, 0);
+                break;
+            case Effect::HEAVY_CLICK:
+                ms = 17;
+                status = performHapticEngine(7, intAmp, 2000, 1);
+                break;
+            default:
+                return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
+        }
     } else {
-        if (effect != Effect::CLICK && effect != Effect::TICK && effect != Effect::TEXTURE_TICK) {
+        if (effect == Effect::DOUBLE_CLICK) {
+            ms = 95;
+            performEffectDoubleClick();
+            status = ndk::ScopedAStatus::ok();
+        } else if (effect == Effect::CLICK || effect == Effect::TICK ||
+                   effect == Effect::TEXTURE_TICK || effect == Effect::HEAVY_CLICK) {
+            ms = (effect == Effect::HEAVY_CLICK)
+                         ? getIntProperty("heavy_click" + kVibratorPropDuration, 10)
+                         : CP_TRIGGER_EFFECTS.at(effect).durationMs;
+            *_aidl_return = ms;
+#ifdef VIBRATOR_SUPPORTS_DURATION_AMPLITUDE_CONTROL
+            *_aidl_return *= DURATION_AMPLITUDE[strength];
+#endif
+            return on(ms, callback);
+        } else {
             return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
         }
-        ms = CP_TRIGGER_EFFECTS.at(effect).durationMs;
-        *_aidl_return = ms;
-#ifdef VIBRATOR_SUPPORTS_DURATION_AMPLITUDE_CONTROL
-        *_aidl_return *= DURATION_AMPLITUDE[strength];
-#endif
-        return on(ms, callback);
     }
-
-    status = activate(ms);
 
     if (callback != nullptr) {
         std::thread([=] {
@@ -268,7 +302,8 @@ ndk::ScopedAStatus Vibrator::getSupportedEffects(std::vector<Effect>* _aidl_retu
             _aidl_return->push_back(effect.first);
         }
     } else {
-        *_aidl_return = {Effect::CLICK, Effect::TICK, Effect::TEXTURE_TICK};
+        *_aidl_return = {Effect::CLICK, Effect::DOUBLE_CLICK, Effect::TICK, Effect::HEAVY_CLICK,
+                         Effect::TEXTURE_TICK};
     }
 
     return ndk::ScopedAStatus::ok();
@@ -543,6 +578,28 @@ ndk::ScopedAStatus Vibrator::uploadFFEffect(std::vector<int16_t> effectData, int
         return ndk::ScopedAStatus::fromStatus(STATUS_UNKNOWN_ERROR);
     }
     return ndk::ScopedAStatus::ok();
+}
+
+ndk::ScopedAStatus Vibrator::performHapticEngine(int durationMs, int amplitude, int frequency,
+                                                 int overdrive) {
+    int scaledIntensity = (amplitude * amplitude) / INTENSITY_MAX;
+    std::ostringstream oss;
+    oss << "4 " << durationMs << " " << scaledIntensity << " " << frequency << " " << overdrive;
+
+    ndk::ScopedAStatus status = writeNode(VIBRATOR_HAPTIC_ENGINE_PATH, oss.str());
+    if (!status.isOk()) {
+        return status;
+    }
+    return activate(1);
+}
+
+void Vibrator::performEffectDoubleClick() {
+    std::thread([this] {
+        activate(0);
+        activate(10);
+        usleep(70000);
+        activate(15);
+    }).detach();
 }
 
 float Vibrator::strengthToAmplitude(EffectStrength strength, ndk::ScopedAStatus* status) {

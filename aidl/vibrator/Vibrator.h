@@ -12,9 +12,9 @@
 #define INTENSITY_MAX 10000
 #define INTENSITY_DEFAULT INTENSITY_MAX
 
-#define AMPLITUDE_LIGHT 0.25
-#define AMPLITUDE_MEDIUM 0.5
-#define AMPLITUDE_STRONG 1
+#define AMPLITUDE_LIGHT 0.34f
+#define AMPLITUDE_MEDIUM 0.67f
+#define AMPLITUDE_STRONG 1.0f
 
 #ifdef VIBRATOR_SUPPORTS_DURATION_AMPLITUDE_CONTROL
 #define DURATION_AMPLITUDE_LIGHT 0.65
@@ -24,6 +24,7 @@
 
 #define VIBRATOR_TIMEOUT_PATH "/sys/class/timed_output/vibrator/enable"
 #define VIBRATOR_INTENSITY_PATH "/sys/class/timed_output/vibrator/intensity"
+#define VIBRATOR_HAPTIC_ENGINE_PATH "/sys/class/timed_output/vibrator/haptic_engine"
 #define VIBRATOR_CP_TRIGGER_PATH "/sys/class/timed_output/vibrator/cp_trigger_index"
 #define VIBRATOR_FUNCTIONS_PATH "/sys/class/vib_info_class/vib_support_info/functions"
 
@@ -100,6 +101,9 @@ class Vibrator : public BnVibrator {
   private:
     ndk::ScopedAStatus activate(uint32_t ms);
     ndk::ScopedAStatus uploadFFEffect(std::vector<int16_t> effectData, int timeoutMs);
+    ndk::ScopedAStatus performHapticEngine(int durationMs, int amplitude, int frequency,
+                                           int overdrive);
+    void performEffectDoubleClick();
     static float strengthToAmplitude(EffectStrength strength, ndk::ScopedAStatus* status);
     int cirrusEffectId(int id);
 
@@ -117,6 +121,7 @@ class Vibrator : public BnVibrator {
     bool mUsesCommonFFInterface{false};
     bool mSupportsPrimitives{false};
     bool mHasTimedOutIntensity;
+    bool mHasTimedOutHapticEngine;
     bool mHasTimedOutEffect;
 
     int mVibratorFd{-1};
