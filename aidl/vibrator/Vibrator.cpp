@@ -212,20 +212,28 @@ ndk::ScopedAStatus Vibrator::perform(Effect effect, EffectStrength strength,
     setAmplitude(amplitude);
 
     if (mIsForceFeedbackVibrator) {
-        HapticEffectSpec effectSpec = FF_EFFECT_IDS[effect];
+        if (!FF_EFFECT_IDS.contains(effect)) {
+            return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
+        }
+        const HapticEffectSpec& effectSpec = FF_EFFECT_IDS.at(effect);
         if (mUsesCommonFFInterface) {
             uploadFFEffect({effectSpec.id}, 0);
         } else {
             uploadFFEffect({0, effectSpec.id}, 0);
         }
         ms = effectSpec.durationMs;
-    } else if (mHasTimedOutEffect && CP_TRIGGER_EFFECTS.contains(effect)) {
-        writeNode(VIBRATOR_CP_TRIGGER_PATH, CP_TRIGGER_EFFECTS[effect].id);
-        ms = CP_TRIGGER_EFFECTS[effect].durationMs;
+    } else if (mHasTimedOutEffect) {
+        if (!CP_TRIGGER_EFFECTS.contains(effect)) {
+            return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
+        }
+        const HapticEffectSpec& effectSpec = CP_TRIGGER_EFFECTS.at(effect);
+        writeNode(VIBRATOR_CP_TRIGGER_PATH, effectSpec.id);
+        ms = effectSpec.durationMs;
     } else {
-        if (effect == Effect::DOUBLE_CLICK || effect == Effect::HEAVY_CLICK)
-            return ndk::ScopedAStatus::fromExceptionCode(EX_ILLEGAL_ARGUMENT);
-        ms = CP_TRIGGER_EFFECTS[effect].durationMs;
+        if (effect != Effect::CLICK && effect != Effect::TICK && effect != Effect::TEXTURE_TICK) {
+            return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
+        }
+        ms = CP_TRIGGER_EFFECTS.at(effect).durationMs;
         *_aidl_return = ms;
 #ifdef VIBRATOR_SUPPORTS_DURATION_AMPLITUDE_CONTROL
         *_aidl_return *= DURATION_AMPLITUDE[strength];
