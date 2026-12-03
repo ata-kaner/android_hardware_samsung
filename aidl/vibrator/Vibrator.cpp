@@ -249,18 +249,18 @@ ndk::ScopedAStatus Vibrator::perform(Effect effect, EffectStrength strength,
 }
 
 ndk::ScopedAStatus Vibrator::getSupportedEffects(std::vector<Effect>* _aidl_return) {
-    *_aidl_return = {Effect::CLICK, Effect::TICK, Effect::TEXTURE_TICK};
-
-    if (mHasTimedOutEffect) {
-        for (const auto& effect : CP_TRIGGER_EFFECTS) {
-            _aidl_return->push_back(effect.first);
-        }
-    }
+    _aidl_return->clear();
 
     if (mIsForceFeedbackVibrator) {
         for (const auto& effect : FF_EFFECT_IDS) {
             _aidl_return->push_back(effect.first);
         }
+    } else if (mHasTimedOutEffect) {
+        for (const auto& effect : CP_TRIGGER_EFFECTS) {
+            _aidl_return->push_back(effect.first);
+        }
+    } else {
+        *_aidl_return = {Effect::CLICK, Effect::TICK, Effect::TEXTURE_TICK};
     }
 
     return ndk::ScopedAStatus::ok();
