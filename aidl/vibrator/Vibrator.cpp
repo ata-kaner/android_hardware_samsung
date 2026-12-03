@@ -302,8 +302,9 @@ ndk::ScopedAStatus Vibrator::setAmplitude(float amplitude) {
                 .code = FF_GAIN,
                 .value = static_cast<__s32>(intensity),
         };
-        if (write(mVibratorFd, &event, sizeof(event)) == -1)
-            return ndk::ScopedAStatus::fromExceptionCode(STATUS_UNKNOWN_ERROR);
+        if (write(mVibratorFd, &event, sizeof(event)) == -1) {
+            return ndk::ScopedAStatus::fromExceptionCode(EX_SERVICE_SPECIFIC);
+        }
         return ndk::ScopedAStatus::ok();
     }
 #endif
@@ -501,8 +502,9 @@ ndk::ScopedAStatus Vibrator::activate(uint32_t timeoutMs) {
                 .code = 0,
                 .value = timeoutMs != 0,
         };
-        if (write(mVibratorFd, &event, sizeof(event)) == -1)
-            return ndk::ScopedAStatus::fromExceptionCode(STATUS_UNKNOWN_ERROR);
+        if (write(mVibratorFd, &event, sizeof(event)) == -1) {
+            return ndk::ScopedAStatus::fromExceptionCode(EX_SERVICE_SPECIFIC);
+        }
         return ndk::ScopedAStatus::ok();
     }
     return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
