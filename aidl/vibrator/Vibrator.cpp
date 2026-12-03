@@ -14,6 +14,7 @@ extern "C" {
 #include <android-base/properties.h>
 
 #include <fcntl.h>
+#include <unistd.h>
 #include <cmath>
 #include <fstream>
 #include <iostream>
@@ -82,8 +83,11 @@ static ndk::ScopedAStatus writeNode(const std::string& path, const T& value) {
 }
 
 static bool nodeExists(const std::string& path) {
-    std::ofstream f(path.c_str());
-    return f.good();
+    return access(path.c_str(), F_OK) == 0;
+}
+
+static bool nodeReadable(const std::string& path) {
+    return access(path.c_str(), R_OK) == 0;
 }
 
 static int getIntProperty(const std::string& key, int def) {
@@ -109,7 +113,7 @@ Vibrator::Vibrator() {
                     mVibratorFd = fd;
                     mIsForceFeedbackVibrator = true;
                     writeNode("/sys/class/sec_vib_inputff/control/use_sep_index", 1);
-                    if (nodeExists(VIBRATOR_FUNCTIONS_PATH)) {
+                    if (nodeReadable(VIBRATOR_FUNCTIONS_PATH)) {
                         std::string contents;
                         if (ReadFileToString(VIBRATOR_FUNCTIONS_PATH, &contents)) {
                             if (contents.find("COMMON_INPUTFF_INTERFACE") != std::string::npos) {
