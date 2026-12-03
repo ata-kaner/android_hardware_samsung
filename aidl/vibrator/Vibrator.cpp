@@ -275,21 +275,23 @@ ndk::ScopedAStatus Vibrator::getSupportedEffects(std::vector<Effect>* _aidl_retu
 }
 
 ndk::ScopedAStatus Vibrator::setAmplitude(float amplitude) {
-    uint32_t intensity;
+#ifndef VIBRATOR_SUPPORTS_DURATION_AMPLITUDE_CONTROL
+    if (!mHasTimedOutIntensity && !mIsForceFeedbackVibrator) {
+        return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
+    }
+#endif
 
     if (amplitude <= 0.0f || amplitude > 1.0f) {
-        return ndk::ScopedAStatus(AStatus_fromExceptionCode(EX_ILLEGAL_ARGUMENT));
+        return ndk::ScopedAStatus::fromExceptionCode(EX_ILLEGAL_ARGUMENT);
     }
-
-#ifdef VIBRATOR_SUPPORTS_DURATION_AMPLITUDE_CONTROL
-    mDurationAmplitude = durationAmplitude(amplitude);
-#endif
 
     LOG(DEBUG) << "Setting amplitude: " << amplitude;
 
-    intensity = amplitude * INTENSITY_MAX;
-
-#ifndef VIBRATOR_SUPPORTS_DURATION_AMPLITUDE_CONTROL
+#ifdef VIBRATOR_SUPPORTS_DURATION_AMPLITUDE_CONTROL
+    mDurationAmplitude = durationAmplitude(amplitude);
+    return ndk::ScopedAStatus::ok();
+#else
+    uint32_t intensity = static_cast<uint32_t>(amplitude * INTENSITY_MAX);
     LOG(DEBUG) << "Setting intensity: " << intensity;
 
     if (mHasTimedOutIntensity) {
@@ -307,9 +309,9 @@ ndk::ScopedAStatus Vibrator::setAmplitude(float amplitude) {
         }
         return ndk::ScopedAStatus::ok();
     }
-#endif
 
-    return ndk::ScopedAStatus::ok();
+    return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
+#endif
 }
 
 ndk::ScopedAStatus Vibrator::setExternalControl(bool enabled) {
