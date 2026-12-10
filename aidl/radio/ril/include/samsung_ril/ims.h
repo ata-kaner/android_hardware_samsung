@@ -10,7 +10,8 @@
 #include <cstddef>
 #include <cstdint>
 
-// Entry passed to SEC_REQUEST_OEM_SET_IMS_CALL_LIST (0x2723).
+// Entry passed to SEC_REQUEST_OEM_SET_IMS_CALL_LIST (10004 / 0x2714, mapped by
+// SecRequestId::ToReqId to internal id 10019 / 0x2723).
 // Matches libsec-ril-impl's RIL_OemImsCall / ImsCall::SetData.
 struct SecOemImsCall {
     int32_t state;
