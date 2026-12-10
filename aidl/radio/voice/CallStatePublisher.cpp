@@ -75,24 +75,19 @@ void CallStatePublisher::completeQuery(RIL_SOCKET_ID socket, const Query& query,
         }
         mLastSerial[socket] = query.serial;
         if (error == RIL_E_RADIO_NOT_AVAILABLE) {
-            resetLocked(socket);
-            return;
-        }
-        unsigned mask;
-        if (error != RIL_E_SUCCESS || !readCallStates(data, length, &mask)) {
-            return;
-        }
-        mSlots[socket] = mask;
-        // Publish unchanged masks too, so a new voice session can start.
-        publishLocked();
-        audioSlot = updateAudioSlotLocked();
-    }
-    if (audioSlot.has_value() && !AudioCallSlot::get().set(*audioSlot)) {
-        std::lock_guard lock(mMutex);
-        if (mAudioSlot == *audioSlot) {
-            mAudioSlot = -1;
+            audioSlot = resetLocked(socket);
+        } else {
+            unsigned mask;
+            if (error != RIL_E_SUCCESS || !readCallStates(data, length, &mask)) {
+                return;
+            }
+            mSlots[socket] = mask;
+            // Publish unchanged masks too, so a new voice session can start.
+            publishLocked();
+            audioSlot = updateAudioSlotLocked();
         }
     }
+    applyAudioSlot(audioSlot);
 }
 
 void CallStatePublisher::invalidate(RIL_SOCKET_ID socket) {
@@ -103,29 +98,47 @@ void CallStatePublisher::invalidate(RIL_SOCKET_ID socket) {
 }
 
 void CallStatePublisher::reset(RIL_SOCKET_ID socket) {
-    std::lock_guard lock(mMutex);
-    if (valid(socket)) {
-        resetLocked(socket);
+    std::optional<int> audioSlot;
+    {
+        std::lock_guard lock(mMutex);
+        if (valid(socket)) {
+            audioSlot = resetLocked(socket);
+        }
     }
+    applyAudioSlot(audioSlot);
 }
 
 void CallStatePublisher::resetAll() {
-    std::lock_guard lock(mMutex);
-    for (auto& generation : mSlotGeneration) {
-        ++generation;
+    std::optional<int> audioSlot;
+    {
+        std::lock_guard lock(mMutex);
+        for (auto& generation : mSlotGeneration) {
+            ++generation;
+        }
+        mSlots = {};
+        if (mAudioSlot != -1) {
+            mAudioSlot = -1;
+            audioSlot = -1;
+        }
+        publishLocked();
     }
-    mSlots = {};
-    mAudioSlot = -1;
-    publishLocked();
+    applyAudioSlot(audioSlot);
 }
 
-void CallStatePublisher::resetLocked(RIL_SOCKET_ID socket) {
+std::optional<int> CallStatePublisher::resetLocked(RIL_SOCKET_ID socket) {
     ++mSlotGeneration[socket];
     mSlots[socket] = 0;
-    if (mAudioSlot == socket) {
-        mAudioSlot = -1;
-    }
     publishLocked();
+    return updateAudioSlotLocked();
+}
+
+void CallStatePublisher::applyAudioSlot(std::optional<int> audioSlot) {
+    if (audioSlot.has_value() && !AudioCallSlot::get().set(*audioSlot)) {
+        std::lock_guard lock(mMutex);
+        if (mAudioSlot == *audioSlot) {
+            mAudioSlot = -1;
+        }
+    }
 }
 
 std::optional<int> CallStatePublisher::updateAudioSlotLocked() {

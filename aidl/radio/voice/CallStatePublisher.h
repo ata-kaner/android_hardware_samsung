@@ -38,7 +38,8 @@ class CallStatePublisher {
 
     CallStatePublisher();
     bool valid(RIL_SOCKET_ID socket) const;
-    void resetLocked(RIL_SOCKET_ID socket);
+    std::optional<int> resetLocked(RIL_SOCKET_ID socket);
+    void applyAudioSlot(std::optional<int> audioSlot);
     void publishLocked();
     std::optional<int> updateAudioSlotLocked();
 
