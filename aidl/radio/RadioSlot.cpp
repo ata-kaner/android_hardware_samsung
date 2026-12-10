@@ -60,6 +60,7 @@ RadioSlot::RadioSlot(RIL_SOCKET_ID socket, std::shared_ptr<RadioConfig> config)
 }
 
 void RadioSlot::publish() {
+    mData->start();
     publishService(mData, mInstance);
     mIms->start();
     publishService(mIms, mInstance);

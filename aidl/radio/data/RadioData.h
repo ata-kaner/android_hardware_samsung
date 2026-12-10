@@ -7,7 +7,10 @@
 
 #include <aidl/android/hardware/radio/data/BnRadioData.h>
 
+#include <mutex>
+
 #include "common.h"
+#include "ims/SehChannelBridge.h"
 
 namespace aidl::android::hardware::radio::samsung {
 
@@ -15,6 +18,8 @@ class RadioData : public data::BnRadioData,
                   public RadioService<data::IRadioDataResponse, data::IRadioDataIndication> {
   public:
     explicit RadioData(RadioSlot& slot);
+
+    void start();
 
     ::ndk::ScopedAStatus setResponseFunctions(
             const std::shared_ptr<data::IRadioDataResponse>& response,
@@ -55,7 +60,12 @@ class RadioData : public data::BnRadioData,
     bool onUnsolicited(int id, const void* data, size_t length, RadioIndicationType type);
 
   private:
+    void sendEpdgState(bool connected, uint8_t act, uint8_t pdnStatus);
+
     RadioSlot& mSlot;
+    SehChannelBridge mEpdgChannel;
+    std::mutex mEpdgMutex;
+    bool mEpdgActive = false;
 };
 
 }  // namespace aidl::android::hardware::radio::samsung
