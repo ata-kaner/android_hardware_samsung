@@ -210,7 +210,7 @@ ScopedAStatus RadioIms::startImsTraffic(int32_t serial, int32_t token,
                 failure = ims::ConnectionFailureInfo{
                         .failureReason =
                                 ims::ConnectionFailureInfo::ConnectionFailureReason::
-                                        REASON_ACCESS_CLASS_BARRED,
+                                        REASON_ACCESS_DENIED,
                         .causeCode = 0,
                         .waitTimeMillis = mSsac.voiceTimeSec * 1000,
                 };
@@ -219,7 +219,7 @@ ScopedAStatus RadioIms::startImsTraffic(int32_t serial, int32_t token,
                 failure = ims::ConnectionFailureInfo{
                         .failureReason =
                                 ims::ConnectionFailureInfo::ConnectionFailureReason::
-                                        REASON_ACCESS_CLASS_BARRED,
+                                        REASON_ACCESS_DENIED,
                         .causeCode = 0,
                         .waitTimeMillis = mSsac.videoTimeSec * 1000,
                 };
