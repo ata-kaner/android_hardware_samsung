@@ -63,6 +63,7 @@ cc_binary {
         "config/RadioConfig.cpp",
         "data/DataConvert.cpp",
         "data/RadioData.cpp",
+        "ims/SehChannelBridge.cpp",
         "messaging/RadioMessaging.cpp",
         "messaging/SmscAddress.cpp",
         "modem/RadioModem.cpp",
