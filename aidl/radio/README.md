@@ -11,8 +11,8 @@ Telephony ── AIDL radio HAL (this) ── libsec-ril-impl.so (Samsung blob) 
 ## What it does
 
 - Serves `IRadioConfig`, and `IRadioModem`, `IRadioNetwork`, `IRadioSim`, `IRadioData`,
-  `IRadioVoice` and `IRadioMessaging` for each SIM slot, all at AIDL version 5, and `ISap`
-  (Bluetooth SIM Access Profile) at version 1.
+  `IRadioVoice` and `IRadioMessaging` for each SIM slot, all at AIDL version 5, `IRadioIms`
+  at version 4, and `ISap` (Bluetooth SIM Access Profile) at version 1.
 - Loads `libsec-ril-impl.so`, calls its `RIL_Init` and translates every request, response and
   indication between AIDL and the blob's structs.
 - Runs as `ril-daemon` (`android.hardware.radio-service.samsung`).
@@ -24,7 +24,7 @@ Telephony ── AIDL radio HAL (this) ── libsec-ril-impl.so (Samsung blob) 
 | `ril/` | `libril-samsung.so`: loads the blob and provides the `libril_sem` symbols it imports |
 | `ril/include/samsung_ril/` | Samsung's request ids, indication ids and struct layouts |
 | `RadioSlot.*` | One per SIM: owns the services and routes indications to them |
-| `config/`, `modem/`, `network/`, `sim/`, `data/`, `voice/`, `messaging/`, `sap/` | One AIDL service each |
+| `config/`, `modem/`, `network/`, `sim/`, `data/`, `voice/`, `messaging/`, `ims/`, `sap/` | One AIDL service each |
 | `WakeLock.*` | Holds a wakelock until the framework acknowledges an indication |
 
 ## How it works
@@ -159,7 +159,7 @@ These are deliberate shortcuts around what the blob expects.
 | `onCancel` | In the blob it shuts down the RIL | Never called |
 | Requests from blob threads | The blob must not be called back from its own indication thread | `VendorRil::post()` runs such requests on our worker thread |
 | SIM Access results | `libril_sem` reads the result from the payload | `RadioSap` ignores the `RIL_Errno` and sends empty requests with a valid pointer, as `libril_sem` does |
-| `ISehRadioChannel` | The blob registers it for Samsung's IMS daemons | Devices declare it in their VINTF manifest |
+| `ISehRadioChannel` | The blob registers `imsd`/`epdgd` channels for IMS and ePDG IPC | Devices declare them in their VINTF manifest; `RadioIms` and `RadioData` connect via `SehChannelBridge` |
 | `vendor.calls.state` | `rild` sets it | Devices need a `property_contexts` entry that `rild` can set |
 | `ro.telephony.sim_slots.count` | The blob's init script sets it to the logical SIM count, and the framework sizes its slot list from it | tsds2 devices set it to 3 in their vendor properties, which load first |
 | Exynos modem restart | The Shannon modem must restart together with the RIL | Keep the stock `onrestart restart cpboot-daemon` lines in the init script |
@@ -188,5 +188,4 @@ What to check on a new device:
 
 ## Not supported
 
-- `IRadioIms`.
 - Samsung's own `ISehRadio*` interfaces, used only by Samsung's framework.
