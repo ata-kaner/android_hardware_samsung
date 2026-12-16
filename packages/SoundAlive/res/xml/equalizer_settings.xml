@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The LineageOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<PreferenceScreen
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:title="@string/soundalive_eq_category">
+
+    <PreferenceCategory
+        android:key="soundalive_eq_presets_category">
+
+        <com.android.settingslib.widget.SelectorWithWidgetPreference
+            android:key="soundalive_preset_balanced"
+            android:persistent="false"
+            android:summary="@string/soundalive_preset_balanced_summary"
+            android:title="@string/soundalive_preset_balanced" />
+
+        <com.android.settingslib.widget.SelectorWithWidgetPreference
+            android:key="soundalive_preset_bass_boost"
+            android:persistent="false"
+            android:summary="@string/soundalive_preset_bass_boost_summary"
+            android:title="@string/soundalive_preset_bass_boost" />
+
+        <com.android.settingslib.widget.SelectorWithWidgetPreference
+            android:key="soundalive_preset_smooth"
+            android:persistent="false"
+            android:summary="@string/soundalive_preset_smooth_summary"
+            android:title="@string/soundalive_preset_smooth" />
+
+        <com.android.settingslib.widget.SelectorWithWidgetPreference
+            android:key="soundalive_preset_dynamic"
+            android:persistent="false"
+            android:summary="@string/soundalive_preset_dynamic_summary"
+            android:title="@string/soundalive_preset_dynamic" />
+
+        <com.android.settingslib.widget.SelectorWithWidgetPreference
+            android:key="soundalive_preset_clear"
+            android:persistent="false"
+            android:summary="@string/soundalive_preset_clear_summary"
+            android:title="@string/soundalive_preset_clear" />
+
+        <com.android.settingslib.widget.SelectorWithWidgetPreference
+            android:key="soundalive_preset_treble_boost"
+            android:persistent="false"
+            android:summary="@string/soundalive_preset_treble_boost_summary"
+            android:title="@string/soundalive_preset_treble_boost" />
+
+        <com.android.settingslib.widget.SelectorWithWidgetPreference
+            android:key="soundalive_preset_custom"
+            android:persistent="false"
+            android:summary="@string/soundalive_preset_custom_summary"
+            android:title="@string/soundalive_preset_custom" />
+
+    </PreferenceCategory>
+
+    <com.android.settingslib.widget.LayoutPreference
+        android:key="soundalive_eq_graph"
+        android:layout="@layout/preference_equalizer_graph"
+        android:selectable="false" />
+
+    <PreferenceCategory
+        android:key="soundalive_eq_actions_category">
+
+        <Preference
+            android:key="soundalive_eq_reset"
+            android:summary="@string/soundalive_eq_reset_summary"
+            android:title="@string/soundalive_eq_reset_title" />
+
+    </PreferenceCategory>
+
+</PreferenceScreen>

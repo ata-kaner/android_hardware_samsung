@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The LineageOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<PreferenceScreen
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:title="@string/soundalive_title">
+
+    <PreferenceCategory
+        android:key="dolby_category">
+
+        <com.android.settingslib.PrimarySwitchPreference
+            android:defaultValue="false"
+            android:key="dolby_enable"
+            android:summary="@string/dolby_summary"
+            android:title="@string/dolby_title" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="soundalive_eq_category">
+
+        <Preference
+            android:key="soundalive_eq_screen"
+            android:title="@string/soundalive_eq_category" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="adapt_sound_category">
+
+        <Preference
+            android:key="adapt_sound_screen"
+            android:summary="@string/adapt_sound_main_summary"
+            android:title="@string/adapt_sound_title" />
+
+    </PreferenceCategory>
+
+</PreferenceScreen>
