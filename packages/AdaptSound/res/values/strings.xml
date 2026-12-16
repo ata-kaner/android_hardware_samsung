@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The LineageOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="adapt_sound_title">Adapt Sound</string>
+    <string name="adapt_sound_main_summary">Find the best sound for you.</string>
+    <string name="adapt_sound_top_intro_summary">Your ears are unique. Hearing varies with age, and may even differ from your left ear to your right ear. Adapt Sound gives you personalized sound tuned for your ears whenever you\'re wearing headphones.</string>
+    <string name="adapt_sound_presets_header">Choose a preset that matches your age, or take a hearing test to get fully personalized sound.</string>
+    <string name="adapt_sound_profile_off">Off</string>
+    <string name="adapt_sound_profile_off_full">Off (no boost)</string>
+    <string name="adapt_sound_profile_under_30">Under 30 years old</string>
+    <string name="adapt_sound_profile_under_30_summary">Boost high frequencies</string>
+    <string name="adapt_sound_profile_30_to_60">30 to 60 years old</string>
+    <string name="adapt_sound_profile_30_to_60_summary">Boost high/mid frequencies</string>
+    <string name="adapt_sound_profile_over_60">Over 60 years old</string>
+    <string name="adapt_sound_profile_over_60_summary">Boost all frequencies</string>
+    <string name="adapt_sound_profile_custom">Personalized sound</string>
+    <string name="adapt_sound_profile_custom_summary">Based on your hearing test</string>
+    <string name="adapt_sound_profile_details_cd">Details for %1$s</string>
+    <string name="adapt_sound_summary_with_tone">%1$s (%2$s)</string>
+    <string name="adapt_sound_test_button">Test my hearing</string>
+    <string name="adapt_sound_preview_button">Preview</string>
+    <string name="adapt_sound_preview_prompt">Play music to hear the difference.</string>
+    <string name="adapt_sound_preview_personalized">Personalized</string>
+    <string name="adapt_sound_preview_original">Original</string>
+    <string name="adapt_sound_pref_title">Sound preference</string>
+    <string name="adapt_sound_pref_clear">Clear</string>
+    <string name="adapt_sound_pref_soft">Soft</string>
+    <string name="adapt_sound_reset_title">Delete personalized profile</string>
+    <string name="adapt_sound_reset_summary">Remove saved hearing test results</string>
+
+    <!-- Audiogram graph labels -->
+    <string name="adapt_sound_graph_left">Left</string>
+    <string name="adapt_sound_graph_right">Right</string>
+    <string name="adapt_sound_tier_excellent">Excellent</string>
+    <string name="adapt_sound_tier_good">Good</string>
+    <string name="adapt_sound_low_tones">Low tones</string>
+    <string name="adapt_sound_high_tones">High tones</string>
+    <string name="adapt_sound_legend_enabled">When Adapt Sound is enabled</string>
+    <string name="adapt_sound_legend_disabled">When Adapt Sound is disabled</string>
+
+    <!-- Hearing test -->
+    <string name="adapt_sound_hearing_test_screen_title">Hearing test</string>
+    <string name="adapt_sound_test_intro_headline">Find the best sound for you and use it for music and video.</string>
+    <string name="adapt_sound_test_intro_steps">1. Go to a quiet place. Put on your headphones and close all multimedia apps.\n\n2. Test your hearing to find the best sound for you. Your current personalized sound data will be replaced.\n\n3. Tap Start, then follow the instructions on the screen.</string>
+    <string name="adapt_sound_headphones_connected">Headphones connected. Ready to start.</string>
+    <string name="adapt_sound_headphones_not_connected">Connect wired, USB, or Bluetooth headphones to start.</string>
+    <string name="adapt_sound_connect_headphones_toast">Connect headphones to start the hearing test</string>
+    <string name="adapt_sound_test_start">Start</string>
+    <string name="adapt_sound_test_prompt">Can you hear the beep?</string>
+    <string name="adapt_sound_test_percent">%1$d%%</string>
+    <string name="adapt_sound_test_yes">Yes</string>
+    <string name="adapt_sound_test_no">No</string>
+    <string name="adapt_sound_test_complete">Personalized sound profile applied</string>
+</resources>
