@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The LineageOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<PreferenceScreen
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:title="@string/adapt_sound_title">
+
+    <com.android.settingslib.widget.TopIntroPreference
+        android:key="adapt_sound_top_intro"
+        android:title="@string/adapt_sound_top_intro_summary" />
+
+    <PreferenceCategory
+        android:key="adapt_sound_profiles_category"
+        android:title="@string/adapt_sound_presets_header">
+
+        <com.android.settingslib.widget.SelectorWithWidgetPreference
+            android:key="adapt_sound_radio_off"
+            android:persistent="false"
+            android:title="@string/adapt_sound_profile_off_full" />
+
+        <com.android.settingslib.widget.SelectorWithWidgetPreference
+            android:key="adapt_sound_radio_under_30"
+            android:persistent="false"
+            android:summary="@string/adapt_sound_profile_under_30_summary"
+            android:title="@string/adapt_sound_profile_under_30" />
+
+        <com.android.settingslib.widget.SelectorWithWidgetPreference
+            android:key="adapt_sound_radio_30_to_60"
+            android:persistent="false"
+            android:summary="@string/adapt_sound_profile_30_to_60_summary"
+            android:title="@string/adapt_sound_profile_30_to_60" />
+
+        <com.android.settingslib.widget.SelectorWithWidgetPreference
+            android:key="adapt_sound_radio_over_60"
+            android:persistent="false"
+            android:summary="@string/adapt_sound_profile_over_60_summary"
+            android:title="@string/adapt_sound_profile_over_60" />
+
+        <com.android.settingslib.widget.SelectorWithWidgetPreference
+            android:key="adapt_sound_radio_custom"
+            android:persistent="false"
+            android:summary="@string/adapt_sound_profile_custom_summary"
+            android:title="@string/adapt_sound_profile_custom" />
+
+    </PreferenceCategory>
+
+    <com.android.settingslib.widget.ButtonPreference
+        android:key="adapt_sound_hearing_test"
+        android:title="@string/adapt_sound_test_button" />
+
+</PreferenceScreen>

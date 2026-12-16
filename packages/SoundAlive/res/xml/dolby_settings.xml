@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The LineageOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<PreferenceScreen
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:title="@string/dolby_title">
+
+    <com.android.settingslib.widget.MainSwitchPreference
+        android:defaultValue="false"
+        android:key="dolby_enable"
+        android:title="@string/dolby_enable_title" />
+
+    <com.android.settingslib.widget.TopIntroPreference
+        android:key="dolby_top_intro"
+        android:title="@string/dolby_summary" />
+
+    <PreferenceCategory
+        android:key="dolby_profiles_category">
+
+        <com.android.settingslib.widget.SelectorWithWidgetPreference
+            android:key="dolby_profile_auto"
+            android:persistent="false"
+            android:summary="@string/dolby_profile_auto_summary"
+            android:title="@string/dolby_profile_auto" />
+
+        <com.android.settingslib.widget.SelectorWithWidgetPreference
+            android:key="dolby_profile_movie"
+            android:persistent="false"
+            android:summary="@string/dolby_profile_movie_summary"
+            android:title="@string/dolby_profile_movie" />
+
+        <com.android.settingslib.widget.SelectorWithWidgetPreference
+            android:key="dolby_profile_music"
+            android:persistent="false"
+            android:summary="@string/dolby_profile_music_summary"
+            android:title="@string/dolby_profile_music" />
+
+        <com.android.settingslib.widget.SelectorWithWidgetPreference
+            android:key="dolby_profile_voice"
+            android:persistent="false"
+            android:summary="@string/dolby_profile_voice_summary"
+            android:title="@string/dolby_profile_voice" />
+
+    </PreferenceCategory>
+
+</PreferenceScreen>

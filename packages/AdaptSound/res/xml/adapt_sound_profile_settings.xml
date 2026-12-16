@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The LineageOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<PreferenceScreen
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <com.android.settingslib.widget.LayoutPreference
+        android:key="adapt_sound_graph"
+        android:layout="@layout/preference_adapt_sound_graph"
+        android:selectable="false" />
+
+    <com.android.settingslib.widget.ButtonPreference
+        android:key="adapt_sound_preview_button"
+        android:title="@string/adapt_sound_preview_button" />
+
+    <PreferenceCategory
+        android:key="adapt_sound_profile_options_category">
+
+        <ListPreference
+            android:defaultValue="0"
+            android:entries="@array/adapt_sound_pref_entries"
+            android:entryValues="@array/adapt_sound_pref_values"
+            android:key="adapt_sound_preference"
+            android:title="@string/adapt_sound_pref_title"
+            app:useSimpleSummaryProvider="true" />
+
+        <Preference
+            android:key="adapt_sound_reset"
+            android:summary="@string/adapt_sound_reset_summary"
+            android:title="@string/adapt_sound_reset_title" />
+
+    </PreferenceCategory>
+
+</PreferenceScreen>
