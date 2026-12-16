@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The LineageOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.lineageos.adaptsound"
+    android:sharedUserId="android.uid.system"
+    android:versionCode="1"
+    android:versionName="1.0">
+
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <application
+        android:defaultToDeviceProtectedStorage="true"
+        android:directBootAware="true"
+        android:label="@string/adapt_sound_title"
+        android:persistent="true"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.SubSettingsBase.Expressive">
+
+        <activity
+            android:name=".AdaptSoundActivity"
+            android:exported="true"
+            android:label="@string/adapt_sound_title">
+            <intent-filter>
+                <action android:name="org.lineageos.adaptsound.ACTION_ADAPT_SOUND" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".AdaptSoundProfileActivity"
+            android:exported="false"
+            android:label="@string/adapt_sound_title" />
+
+        <activity
+            android:name=".AdaptSoundPreviewActivity"
+            android:exported="false"
+            android:label="@string/adapt_sound_title" />
+
+        <activity
+            android:name=".HearingTestActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
+            android:exported="false"
+            android:label="@string/adapt_sound_hearing_test_screen_title" />
+
+        <provider
+            android:name=".AdaptSoundProvider"
+            android:authorities="org.lineageos.adaptsound.provider"
+            android:exported="false"
+            android:multiprocess="false" />
+
+        <provider
+            android:name=".AdaptSoundSearchIndexablesProvider"
+            android:authorities="org.lineageos.adaptsound"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:multiprocess="false"
+            android:permission="android.permission.READ_SEARCH_INDEXABLES">
+            <intent-filter>
+                <action android:name="android.content.action.SEARCH_INDEXABLES_PROVIDER" />
+            </intent-filter>
+        </provider>
+
+        <receiver
+            android:name=".BootCompletedReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

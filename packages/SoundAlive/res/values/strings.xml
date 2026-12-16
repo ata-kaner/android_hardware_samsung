@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The LineageOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <!-- Title -->
+    <string name="soundalive_title">Sound quality and effects</string>
+
+    <!-- Equalizer -->
+    <string name="soundalive_eq_category">Equalizer</string>
+    <string name="soundalive_preset_balanced">Balanced</string>
+    <string name="soundalive_preset_balanced_summary">A natural sound with well-balanced frequencies.</string>
+    <string name="soundalive_preset_bass_boost">Bass boost</string>
+    <string name="soundalive_preset_bass_boost_summary">Powerful lows add punch.</string>
+    <string name="soundalive_preset_smooth">Smooth</string>
+    <string name="soundalive_preset_smooth_summary">Warm and relaxed.</string>
+    <string name="soundalive_preset_dynamic">Dynamic</string>
+    <string name="soundalive_preset_dynamic_summary">Exciting and energetic.</string>
+    <string name="soundalive_preset_clear">Clear</string>
+    <string name="soundalive_preset_clear_summary">Clean and precise. Good for speech.</string>
+    <string name="soundalive_preset_treble_boost">Treble boost</string>
+    <string name="soundalive_preset_treble_boost_summary">Vivid and spacious. Good for instrumental music.</string>
+    <string name="soundalive_preset_custom">Custom</string>
+    <string name="soundalive_preset_custom_summary">Set the sound just how you like it.</string>
+
+    <string name="soundalive_eq_reset_title">Reset equalizer</string>
+    <string name="soundalive_eq_reset_summary">Restore flat frequency response</string>
+
+    <!-- UHQ upscaler -->
+    <string name="soundalive_uhq_title">UHQ upscaler</string>
+    <string name="soundalive_uhq_summary">Enhance the sound resolution of music and videos for a clearer listening experience.</string>
+    <string name="soundalive_uhq_connect_headphones">Connect wired headphones to use UHQ upscaler.</string>
+
+    <!-- Dolby Atmos -->
+    <string name="dolby_title" translatable="false">Dolby Atmos</string>
+    <string name="dolby_enable_title">Use Dolby Atmos</string>
+    <string name="dolby_summary">Experience breakthrough audio for media playback that flows above and around you.</string>
+    <string name="dolby_gaming_title">Dolby Atmos for gaming</string>
+    <string name="dolby_gaming_summary">Get realistic Dolby Atmos sound automatically when you play games.</string>
+    <string name="dolby_profile_auto">Auto</string>
+    <string name="dolby_profile_auto_summary">Optimize sound automatically for whatever you\'re listening to.</string>
+    <string name="dolby_profile_movie">Movie</string>
+    <string name="dolby_profile_movie_summary">Deliver the best possible audio for films, shows, and videos.</string>
+    <string name="dolby_profile_music">Music</string>
+    <string name="dolby_profile_music_summary">Make all your music sound richer, fuller, and more balanced.</string>
+    <string name="dolby_profile_voice">Voice</string>
+    <string name="dolby_profile_voice_summary">Make voices loud and clear.</string>
+
+    <!-- Adapt Sound link -->
+    <string name="adapt_sound_title">Adapt Sound</string>
+    <string name="adapt_sound_main_summary">Find the best sound for you.</string>
+</resources>
