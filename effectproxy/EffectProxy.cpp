@@ -62,6 +62,7 @@ int EffectProxyCreate(const effect_uuid_t* uuid, int32_t sessionId, int32_t ioId
     pContext->ioId = ioId;
     pContext->uuid = *uuid;
     pContext->common_itfe = &gEffectInterface;
+    pContext->index = SUB_FX_HOST;
 
     // The sub effects will be created in effect_command when the first command
     // for the effect is received
@@ -141,6 +142,13 @@ int EffectProxyCreate(const effect_uuid_t* uuid, int32_t sessionId, int32_t ioId
 
     pContext->replySize = PROXY_REPLY_SIZE_DEFAULT;
     pContext->replyData = (char*)malloc(PROXY_REPLY_SIZE_DEFAULT);
+    if (pContext->replyData == NULL) {
+        delete[] pContext->sube;
+        delete[] pContext->desc;
+        delete[] pContext->aeli;
+        delete pContext;
+        return -ENOMEM;
+    }
 
     *pHandle = (effect_handle_t)pContext;
     ALOGV("EffectCreate end");
@@ -276,12 +284,7 @@ int Effect_command(effect_handle_t self, uint32_t cmdCode, uint32_t cmdSize, voi
         return -EINVAL;
     }
 
-    // Getter commands are only sent to the active sub effect.
-    int* subStatus[SUB_FX_COUNT];
-    uint32_t* subReplySize[SUB_FX_COUNT];
-    void* subReplyData[SUB_FX_COUNT];
     uint32_t tmpSize;
-    int tmpStatus;
 
     // grow temp reply buffer if needed
     if (replySize != NULL) {
@@ -291,7 +294,11 @@ int Effect_command(effect_handle_t self, uint32_t cmdCode, uint32_t cmdSize, voi
         }
         if (tmpSize > pContext->replySize) {
             ALOGV("Effect_command grow reply buf to %d", tmpSize);
-            pContext->replyData = (char*)realloc(pContext->replyData, tmpSize);
+            char* newBuf = (char*)realloc(pContext->replyData, tmpSize);
+            if (newBuf == NULL) {
+                return -ENOMEM;
+            }
+            pContext->replyData = newBuf;
             pContext->replySize = tmpSize;
         }
         if (tmpSize > *replySize) {
@@ -300,28 +307,22 @@ int Effect_command(effect_handle_t self, uint32_t cmdCode, uint32_t cmdSize, voi
     } else {
         tmpSize = 0;
     }
-    // tmpSize is now the actual reply size for the non active sub effect
 
-    // Send command to sub effects. The command is sent to all sub effects so that their internal
-    // state is kept in sync.
-    // Only the reply from the active sub effect is returned to the caller. The reply from the
-    // other sub effect is lost in pContext->replyData
-    for (int i = 0; i < SUB_FX_COUNT; i++) {
-        if (pContext->eHandle[i] == NULL) {
-            continue;
-        }
-        if (i == index) {
-            subStatus[i] = &status;
-            subReplySize[i] = replySize;
-            subReplyData[i] = pReplyData;
-        } else {
-            subStatus[i] = &tmpStatus;
-            subReplySize[i] = replySize == NULL ? NULL : &tmpSize;
-            subReplyData[i] = pReplyData == NULL ? NULL : pContext->replyData;
-        }
-        *subStatus[i] = (*pContext->eHandle[i])
-                                ->command(pContext->eHandle[i], cmdCode, cmdSize, pCmdData,
-                                          subReplySize[i], subReplyData[i]);
+    // Samsung's libaudioeffectoffload.so is write-only and does not populate
+    // EFFECT_CMD_SET_VOLUME or EFFECT_CMD_GET_PARAM replies. Always route the
+    // caller's reply buffer to SUB_FX_HOST while keeping SUB_FX_OFFLOAD in sync
+    // with the scratch buffer.
+    if (pContext->eHandle[SUB_FX_HOST] != NULL) {
+        status = (*pContext->eHandle[SUB_FX_HOST])
+                         ->command(pContext->eHandle[SUB_FX_HOST], cmdCode, cmdSize, pCmdData,
+                                   replySize, pReplyData);
+    }
+    if (pContext->eHandle[SUB_FX_OFFLOAD] != NULL) {
+        uint32_t offloadReplySize = tmpSize;
+        (*pContext->eHandle[SUB_FX_OFFLOAD])
+                ->command(pContext->eHandle[SUB_FX_OFFLOAD], cmdCode, cmdSize, pCmdData,
+                          replySize == NULL ? NULL : &offloadReplySize,
+                          pReplyData == NULL ? NULL : pContext->replyData);
     }
 
     return status;
