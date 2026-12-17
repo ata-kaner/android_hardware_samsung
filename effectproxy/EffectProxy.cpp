@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#define LOG_TAG "EffectProxy"
+#define LOG_TAG "EffectProxySec"
 // #define LOG_NDEBUG 0
 
 #include <assert.h>
@@ -22,7 +22,7 @@
 #include <string.h>
 #include <new>
 
-#include <EffectProxy.h>
+#include "EffectProxy.h"
 
 #include <log/log.h>
 #include <utils/threads.h>
@@ -42,8 +42,8 @@ const effect_descriptor_t gProxyDescriptor = {
          EFFECT_FLAG_VOLUME_CTRL),  // effect capability flags
         0,                          // CPU load
         1,                          // Data memory
-        "Proxy",                    // effect name
-        "AOSP",                     // implementor name
+        "Samsung Effect Proxy",     // effect name
+        "The LineageOS Project",    // implementor name
 };
 
 int EffectProxyCreate(const effect_uuid_t* uuid, int32_t sessionId, int32_t ioId,
@@ -357,9 +357,10 @@ int Effect_getDescriptor(effect_handle_t self, effect_descriptor_t* pDescriptor)
 __attribute__((visibility("default"))) audio_effect_library_t AUDIO_EFFECT_LIBRARY_INFO_SYM = {
         .tag = AUDIO_EFFECT_LIBRARY_TAG,
         .version = EFFECT_LIBRARY_API_VERSION,
-        .name = "Effect Proxy",
-        .implementor = "AOSP",
+        .name = "Samsung Effect Proxy",
+        .implementor = "The LineageOS Project",
         .create_effect = android::EffectProxyCreate,
         .release_effect = android::EffectProxyRelease,
         .get_descriptor = android::EffectProxyGetDescriptor,
+        .create_effect_3_1 = nullptr,
 };
