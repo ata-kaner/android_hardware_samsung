@@ -18,6 +18,7 @@
 // #define LOG_NDEBUG 0
 
 #include <assert.h>
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 #include <new>
@@ -63,6 +64,8 @@ int EffectProxyCreate(const effect_uuid_t* uuid, int32_t sessionId, int32_t ioId
     pContext->uuid = *uuid;
     pContext->common_itfe = &gEffectInterface;
     pContext->index = SUB_FX_HOST;
+    pContext->enabled.store(false, std::memory_order_relaxed);
+    pContext->frameSizeBytes = 0;
 
     // The sub effects will be created in effect_command when the first command
     // for the effect is received
@@ -195,7 +198,19 @@ int Effect_process(effect_handle_t self, audio_buffer_t* inBuffer, audio_buffer_
     if (pContext != NULL) {
         int index = pContext->index;
         // if the index refers to HW , do not do anything. Just return.
-        if (index == SUB_FX_HOST) {
+        if (index == SUB_FX_HOST && pContext->eHandle[index] != NULL) {
+            // Samsung's SW effects keep returning 0 after EFFECT_CMD_DISABLE,
+            // stalling AudioFlinger in STOPPING until MAX_DISABLE_TIME_MS (~5s).
+            // Return -ENODATA immediately once disabled so it transitions to IDLE.
+            if (!pContext->enabled.load(std::memory_order_acquire)) {
+                if (inBuffer != NULL && outBuffer != NULL && inBuffer->raw != NULL &&
+                    outBuffer->raw != NULL && inBuffer->raw != outBuffer->raw &&
+                    pContext->frameSizeBytes > 0) {
+                    memcpy(outBuffer->raw, inBuffer->raw,
+                           inBuffer->frameCount * pContext->frameSizeBytes);
+                }
+                return -ENODATA;
+            }
             ret = (*pContext->eHandle[index])
                           ->process(pContext->eHandle[index], inBuffer, outBuffer);
         }
@@ -335,6 +350,21 @@ int Effect_command(effect_handle_t self, uint32_t cmdCode, uint32_t cmdSize, voi
                 ->command(pContext->eHandle[SUB_FX_OFFLOAD], cmdCode, cmdSize, pCmdData,
                           replySize == NULL ? NULL : &offloadReplySize,
                           pReplyData == NULL ? NULL : pContext->replyData);
+    }
+
+    if (status == NO_ERROR) {
+        if (cmdCode == EFFECT_CMD_ENABLE) {
+            pContext->enabled.store(true, std::memory_order_release);
+        } else if (cmdCode == EFFECT_CMD_DISABLE) {
+            pContext->enabled.store(false, std::memory_order_release);
+        } else if (cmdCode == EFFECT_CMD_SET_CONFIG && pCmdData != NULL &&
+                   cmdSize >= sizeof(effect_config_t)) {
+            const auto* cfg = reinterpret_cast<const effect_config_t*>(pCmdData);
+            const uint32_t ch = audio_channel_count_from_out_mask(cfg->outputCfg.channels);
+            const size_t bps =
+                    audio_bytes_per_sample(static_cast<audio_format_t>(cfg->outputCfg.format));
+            pContext->frameSizeBytes = ch * bps;
+        }
     }
 
     return status;
