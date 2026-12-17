@@ -31,6 +31,21 @@
 #include <media/EffectsFactoryApi.h>
 
 namespace android {
+
+namespace {
+
+// MySound proxy UUID: 37155c20-50bb-11e3-9fac-0002a5d5c51b
+constexpr effect_uuid_t kMySoundProxyUuid = {
+        0x37155c20, 0x50bb, 0x11e3, 0x9fac, {0x00, 0x02, 0xa5, 0xd5, 0xc5, 0x1b},
+};
+constexpr uint32_t kMySoundGainBytes = 12;
+
+bool IsSameUuid(const effect_uuid_t& a, const effect_uuid_t& b) {
+    return memcmp(&a, &b, sizeof(effect_uuid_t)) == 0;
+}
+
+}  // namespace
+
 // This is a stub proxy descriptor just to return to Factory during the initial
 // GetDescriptor call. Later in the factory, it is replaced with the
 // SW sub effect descriptor
@@ -333,6 +348,23 @@ int Effect_command(effect_handle_t self, uint32_t cmdCode, uint32_t cmdSize, voi
         }
     } else {
         tmpSize = 0;
+    }
+
+    // Strip dummy vsize before forwarding to MySound.
+    alignas(effect_param_t) uint8_t mySoundNormalized[sizeof(effect_param_t) + kMySoundGainBytes];
+    if (cmdCode == EFFECT_CMD_SET_PARAM && pCmdData != NULL &&
+        cmdSize >= sizeof(effect_param_t) + kMySoundGainBytes &&
+        IsSameUuid(pContext->uuid, kMySoundProxyUuid)) {
+        const auto* orig = reinterpret_cast<const effect_param_t*>(pCmdData);
+        if (orig->psize == kMySoundGainBytes && orig->vsize > 0) {
+            auto* norm = reinterpret_cast<effect_param_t*>(mySoundNormalized);
+            norm->status = orig->status;
+            norm->psize = kMySoundGainBytes;
+            norm->vsize = 0;
+            memcpy(norm->data, orig->data, kMySoundGainBytes);
+            pCmdData = mySoundNormalized;
+            cmdSize = sizeof(mySoundNormalized);
+        }
     }
 
     // Samsung's libaudioeffectoffload.so is write-only and does not populate
