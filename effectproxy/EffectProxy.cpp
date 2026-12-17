@@ -241,12 +241,12 @@ int Effect_command(effect_handle_t self, uint32_t cmdCode, uint32_t cmdSize, voi
     // pCmdData points to a memory holding effect_offload_param_t structure
     if (cmdCode == EFFECT_CMD_OFFLOAD) {
         ALOGV("Effect_command() cmdCode = EFFECT_CMD_OFFLOAD");
-        if (replySize == NULL || *replySize < sizeof(int)) {
+        if (replySize == NULL || pReplyData == NULL || *replySize < sizeof(int)) {
             ALOGV("effectsOffload: Effect_command: CMD_OFFLOAD has no reply");
             android_errorWriteLog(0x534e4554, "32448121");
             return FAILED_TRANSACTION;
         }
-        if (cmdSize == 0 || pCmdData == NULL) {
+        if (cmdSize < sizeof(effect_offload_param_t) || pCmdData == NULL) {
             ALOGV("effectsOffload: Effect_command: CMD_OFFLOAD has no data");
             *(int*)pReplyData = FAILED_TRANSACTION;
             return FAILED_TRANSACTION;
@@ -263,6 +263,18 @@ int Effect_command(effect_handle_t self, uint32_t cmdCode, uint32_t cmdSize, voi
         }
         pContext->ioId = offloadParam->ioHandle;
         ALOGV("Effect_command()CMD_OFFLOAD index:%d io %d", pContext->index, pContext->ioId);
+
+        // Forward EFFECT_CMD_OFFLOAD to the SW host effect as well so
+        // libaudiosaplus_sec.so tracks offload state and passes volume through
+        // to the offload HAL instead of returning unity.
+        if (pContext->eHandle[SUB_FX_HOST]) {
+            int hostReply = 0;
+            uint32_t hostReplySize = sizeof(hostReply);
+            (*pContext->eHandle[SUB_FX_HOST])
+                    ->command(pContext->eHandle[SUB_FX_HOST], cmdCode, cmdSize, pCmdData,
+                              &hostReplySize, &hostReply);
+        }
+
         // Update the DSP wrapper with the new ioHandle.
         // Pass the OFFLOAD command to the wrapper.
         // The DSP wrapper needs to handle this CMD
