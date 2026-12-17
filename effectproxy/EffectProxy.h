@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+#include <atomic>
+#include <stddef.h>
+
 #include <hardware/audio.h>
 #include <hardware/audio_effect.h>
 #include "EffectsFactory.h"
@@ -76,6 +79,8 @@ struct EffectContext {
   effect_uuid_t         uuid;        // UUID of the Proxy
   char*                 replyData;   // temporary buffer for non active sub effect command reply
   uint32_t              replySize;   // current size of temporary reply buffer
+  std::atomic<bool>     enabled;     // tracks enabled state for immediate SW disable
+  size_t                frameSizeBytes;
 };
 
 #if __cplusplus
