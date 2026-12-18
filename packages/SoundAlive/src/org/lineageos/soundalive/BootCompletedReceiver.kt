@@ -13,5 +13,8 @@ class BootCompletedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         DolbyCore.applyPreferences(context)
         SoundAliveCore.applyPreferences(context)
+        if (SoundBoosterCore.isAvailable()) {
+            context.startService(Intent(context, SoundBoosterStageService::class.java))
+        }
     }
 }

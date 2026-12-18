@@ -7,6 +7,7 @@ package org.lineageos.soundalive
 
 import android.content.ContentProvider
 import android.content.ContentValues
+import android.content.Intent
 import android.database.Cursor
 import android.net.Uri
 import android.os.Binder
@@ -15,8 +16,8 @@ import android.os.Process
 
 /**
  * Same-UID ContentProvider allowing SamsungAdaptSound's hearing test to temporarily
- * bypass Dolby Atmos and SoundAlive post-processing so L/R calibration tones stay flat
- * and channel-isolated.
+ * bypass Dolby Atmos, SoundAlive, and SoundBooster post-processing so L/R calibration
+ * tones stay flat and channel-isolated.
  */
 class SoundAliveBridgeProvider : ContentProvider() {
 
@@ -32,6 +33,10 @@ class SoundAliveBridgeProvider : ContentProvider() {
                 val bypass = arg.toBoolean()
                 DolbyCore.setTemporarilyBypassed(ctx, bypass)
                 SoundAliveCore.setTemporarilyBypassed(ctx, bypass)
+                SoundBoosterCore.setTemporarilyBypassed(bypass)
+                if (!bypass && SoundBoosterCore.isAvailable()) {
+                    ctx.startService(Intent(ctx, SoundBoosterStageService::class.java))
+                }
                 Bundle()
             }
             else -> null
