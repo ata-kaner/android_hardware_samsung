@@ -27,3 +27,24 @@ cc_library_shared {
         "-Werror",
     ],
 }
+
+cc_library_shared {
+    name: "libsoundbooster_wrapper",
+    relative_install_path: "soundfx",
+
+    vendor: true,
+    srcs: ["SoundBoosterWrapper.cpp"],
+
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fvisibility=hidden",
+    ],
+
+    header_libs: ["libaudioeffects"],
+    shared_libs: [
+        "libdl",
+        "liblog",
+    ],
+}
