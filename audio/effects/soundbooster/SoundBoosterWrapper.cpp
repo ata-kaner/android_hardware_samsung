@@ -77,6 +77,7 @@ struct WrapperContext {
 
     std::mutex cmdLock;
     std::atomic<bool> enabled{false};
+    std::atomic<bool> offloaded{false};
     std::atomic<bool> isSpeaker{true};
     std::atomic<uint8_t> outputAccessMode{EFFECT_BUFFER_ACCESS_WRITE};
     std::atomic<audio_format_t> outputFormat{AUDIO_FORMAT_INVALID};
@@ -149,6 +150,11 @@ int Wrapper_process(effect_handle_t self, audio_buffer_t* inBuffer, audio_buffer
         return -ENODATA;
     }
 
+    if (ctx->offloaded.load(std::memory_order_acquire)) {
+        CopyOrAccumulate(ctx, inBuffer, outBuffer);
+        return 0;
+    }
+
     // Vendor SB_process returns 0 without copying in->out when device != speaker.
     // Handle non-speaker bypass cleanly here so out-of-place buffers never mute.
     if (!ctx->isSpeaker.load(std::memory_order_acquire)) {
@@ -194,6 +200,24 @@ int Wrapper_command(effect_handle_t self, uint32_t cmdCode, uint32_t cmdSize, vo
     }
 
     std::lock_guard<std::mutex> lock(ctx->cmdLock);
+
+    // Handle offload transition directly: vendor libsamsungSoundbooster_plus.so
+    // is a software-only effect and does not implement EFFECT_CMD_OFFLOAD.
+    // On offload threads, ADSP MODULE_ID_PP_SB handles speaker SoundBooster.
+    if (cmdCode == EFFECT_CMD_OFFLOAD) {
+        if (pCmdData == nullptr || cmdSize < sizeof(effect_offload_param_t)) {
+            return -EINVAL;
+        }
+        const auto* offload = reinterpret_cast<const effect_offload_param_t*>(pCmdData);
+        ctx->offloaded.store(offload->isOffload, std::memory_order_release);
+        ALOGD("EFFECT_CMD_OFFLOAD: isOffload=%d ioHandle=%d", offload->isOffload,
+              offload->ioHandle);
+        if (replySize != nullptr && pReplyData != nullptr && *replySize >= sizeof(int32_t)) {
+            *reinterpret_cast<int32_t*>(pReplyData) = 0;
+            *replySize = sizeof(int32_t);
+        }
+        return 0;
+    }
 
     // Intercept custom real-volume parameter from SoundAlive's SoundBooster controller.
     if (cmdCode == EFFECT_CMD_SET_PARAM && pCmdData != nullptr &&
@@ -283,7 +307,11 @@ int Wrapper_getDescriptor(effect_handle_t self, effect_descriptor_t* pDescriptor
     if (ctx == nullptr || ctx->inner == nullptr || pDescriptor == nullptr) {
         return -EINVAL;
     }
-    return (*ctx->inner)->get_descriptor(ctx->inner, pDescriptor);
+    const int status = (*ctx->inner)->get_descriptor(ctx->inner, pDescriptor);
+    if (status == 0) {
+        pDescriptor->flags |= EFFECT_FLAG_OFFLOAD_SUPPORTED;
+    }
+    return status;
 }
 
 const struct effect_interface_s gWrapperInterface = {
@@ -343,7 +371,11 @@ int SoundBoosterWrapperGetDescriptor(const effect_uuid_t* uuid, effect_descripto
     if (lib == nullptr) {
         return -ENOSYS;
     }
-    return lib->get_descriptor(uuid, pDescriptor);
+    const int status = lib->get_descriptor(uuid, pDescriptor);
+    if (status == 0) {
+        pDescriptor->flags |= EFFECT_FLAG_OFFLOAD_SUPPORTED;
+    }
+    return status;
 }
 
 }  // namespace
