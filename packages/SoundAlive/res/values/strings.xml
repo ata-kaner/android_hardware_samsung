@@ -27,11 +27,6 @@
     <string name="soundalive_eq_reset_title">Reset equalizer</string>
     <string name="soundalive_eq_reset_summary">Restore flat frequency response</string>
 
-    <!-- UHQ upscaler -->
-    <string name="soundalive_uhq_title">UHQ upscaler</string>
-    <string name="soundalive_uhq_summary">Enhance the sound resolution of music and videos for a clearer listening experience.</string>
-    <string name="soundalive_uhq_connect_headphones">Connect wired headphones to use UHQ upscaler.</string>
-
     <!-- Dolby Atmos -->
     <string name="dolby_title" translatable="false">Dolby Atmos</string>
     <string name="dolby_enable_title">Use Dolby Atmos</string>

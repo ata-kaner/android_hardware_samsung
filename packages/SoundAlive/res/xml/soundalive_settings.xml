@@ -31,13 +31,6 @@
             android:key="soundalive_eq_screen"
             android:title="@string/soundalive_eq_category" />
 
-        <SwitchPreferenceCompat
-            android:defaultValue="false"
-            android:key="soundalive_uhq_upscaler"
-            android:persistent="false"
-            android:summary="@string/soundalive_uhq_summary"
-            android:title="@string/soundalive_uhq_title" />
-
     </PreferenceCategory>
 
     <PreferenceCategory

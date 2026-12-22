@@ -28,10 +28,6 @@ object SoundAliveCore {
     // SemSoundAlive parameter IDs
     private const val PARAM_BAND_LEVEL = 2
     private const val PARAM_PROPERTIES = 9
-    private const val PARAM_UPSCALER = 17
-
-    private const val UPSCALER_OFF = 0
-    private const val UPSCALER_ON = 1
 
     // Stock OneUI SoundAlive preset IDs (from SoundAlive_B)
     const val PRESET_BALANCED = 0
@@ -72,7 +68,6 @@ object SoundAliveCore {
     const val PREF_EQ_SCREEN = "soundalive_eq_screen"
     const val PREF_PRESET = "soundalive_preset"
     const val PREF_CUSTOM_BAND_PREFIX = "soundalive_custom_band_"
-    const val PREF_UHQ_UPSCALER = "soundalive_uhq_upscaler"
 
     private val lock = Any()
     private var saEffect: AudioEffect? = null
@@ -119,7 +114,6 @@ object SoundAliveCore {
         // ADSP "SA data", so push neutral flat parameters before disabling.
         runCatching {
             writeAllBandLevels(effect, IntArray(NUM_BANDS))
-            effect.setParameter(PARAM_UPSCALER, UPSCALER_OFF)
             effect.enabled = false
         }.onFailure { e ->
             Log.w(TAG, "Failed to reset/disable SoundAlive AudioEffect", e)
@@ -225,43 +219,6 @@ object SoundAliveCore {
         return context.getString(resId)
     }
 
-    fun isUhqSupportedOutput(context: Context): Boolean {
-        val audioManager = context.getSystemService(AudioManager::class.java) ?: return false
-        val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-        for (device in outputs) {
-            when (device.type) {
-                AudioDeviceInfo.TYPE_WIRED_HEADSET,
-                AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
-                AudioDeviceInfo.TYPE_USB_DEVICE,
-                AudioDeviceInfo.TYPE_USB_HEADSET,
-                AudioDeviceInfo.TYPE_HDMI,
-                AudioDeviceInfo.TYPE_HDMI_ARC,
-                AudioDeviceInfo.TYPE_HDMI_EARC -> return true
-            }
-        }
-        return false
-    }
-
-    fun isUhqUpscalerEnabled(context: Context): Boolean =
-        PreferenceManager.getDefaultSharedPreferences(context)
-            .getBoolean(PREF_UHQ_UPSCALER, false)
-
-    fun setUhqUpscalerEnabled(context: Context, enabled: Boolean) {
-        PreferenceManager.getDefaultSharedPreferences(context)
-            .edit()
-            .putBoolean(PREF_UHQ_UPSCALER, enabled)
-            .apply()
-        ensureDeviceMonitorRegistered(context)
-        applyPreferences(context)
-    }
-
-    private fun resolveUhqUpscalerMode(context: Context): Int =
-        if (isUhqSupportedOutput(context) && isUhqUpscalerEnabled(context)) {
-            UPSCALER_ON
-        } else {
-            UPSCALER_OFF
-        }
-
     private fun readLevels(context: Context): IntArray {
         val preset = getSavedPreset(context)
         return if (preset == PRESET_CUSTOM) {
@@ -271,14 +228,13 @@ object SoundAliveCore {
         }
     }
 
-    private fun applyStateLocked(levels: IntArray, upscalerMode: Int) {
+    private fun applyStateLocked(levels: IntArray) {
         if (temporarilyBypassed) return
         // Keep SoundAlive enabled even when all 9 bands are flat (0 dB), matching
         // OneUI, so Offload_SoundAliveSec initializes ADSP "SA data" on compress
         // offload streams (required for MP3 offload volume control).
         withSaEffectLocked { effect ->
             writeAllBandLevels(effect, levels)
-            effect.setParameter(PARAM_UPSCALER, upscalerMode)
             if (!effect.enabled) {
                 effect.enabled = true
             }
@@ -293,20 +249,18 @@ object SoundAliveCore {
             .apply()
         ensureDeviceMonitorRegistered(context)
         val levels = readLevels(context)
-        val upscalerMode = resolveUhqUpscalerMode(context)
-        synchronized(lock) { applyStateLocked(levels, upscalerMode) }
+        synchronized(lock) { applyStateLocked(levels) }
         return levels.copyOf()
     }
 
     fun applyBandChange(context: Context, band: Int, levelDb: Int) {
         if (band !in 0 until NUM_BANDS) return
         val levels = readLevels(context)
-        val upscalerMode = resolveUhqUpscalerMode(context)
         synchronized(lock) {
             if (temporarilyBypassed) return
             val existing = saEffect
             if (existing == null) {
-                applyStateLocked(levels, upscalerMode)
+                applyStateLocked(levels)
                 return
             }
             val clamped = levelDb.coerceIn(MIN_BAND_LEVEL_DB, MAX_BAND_LEVEL_DB).toShort()
@@ -321,7 +275,7 @@ object SoundAliveCore {
                 Log.w(TAG, "SoundAlive AudioEffect band update failed, recreating handle")
                 runCatching { existing.release() }
                 saEffect = null
-                applyStateLocked(levels, upscalerMode)
+                applyStateLocked(levels)
             }
         }
     }
@@ -340,7 +294,6 @@ object SoundAliveCore {
     fun applyPreferences(context: Context) {
         ensureDeviceMonitorRegistered(context)
         val levels = readLevels(context)
-        val upscalerMode = resolveUhqUpscalerMode(context)
-        synchronized(lock) { applyStateLocked(levels, upscalerMode) }
+        synchronized(lock) { applyStateLocked(levels) }
     }
 }

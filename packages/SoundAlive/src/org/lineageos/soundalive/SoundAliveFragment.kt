@@ -6,13 +6,8 @@
 package org.lineageos.soundalive
 
 import android.content.Intent
-import android.media.AudioDeviceCallback
-import android.media.AudioDeviceInfo
-import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
@@ -27,19 +22,6 @@ class SoundAliveFragment : SettingsBasePreferenceFragment(), Preference.OnPrefer
     private lateinit var adaptSoundCategory: PreferenceCategory
     private lateinit var adaptSoundPref: Preference
     private lateinit var equalizerPref: Preference
-    private lateinit var uhqPref: SwitchPreferenceCompat
-
-    private val handler = Handler(Looper.getMainLooper())
-    private val audioDeviceCallback =
-        object : AudioDeviceCallback() {
-            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
-                if (isAdded) syncSummaries()
-            }
-
-            override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
-                if (isAdded) syncSummaries()
-            }
-        }
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.soundalive_settings, rootKey)
@@ -71,25 +53,12 @@ class SoundAliveFragment : SettingsBasePreferenceFragment(), Preference.OnPrefer
             true
         }
 
-        uhqPref = findPreference<SwitchPreferenceCompat>(SoundAliveCore.PREF_UHQ_UPSCALER)!!
-        uhqPref.onPreferenceChangeListener = this
-
         syncSummaries()
     }
 
     override fun onResume() {
         super.onResume()
-        requireContext()
-            .getSystemService(AudioManager::class.java)
-            ?.registerAudioDeviceCallback(audioDeviceCallback, handler)
         syncSummaries()
-    }
-
-    override fun onPause() {
-        requireContext()
-            .getSystemService(AudioManager::class.java)
-            ?.unregisterAudioDeviceCallback(audioDeviceCallback)
-        super.onPause()
     }
 
     override fun onPreferenceChange(preference: Preference, newValue: Any?): Boolean {
@@ -109,10 +78,6 @@ class SoundAliveFragment : SettingsBasePreferenceFragment(), Preference.OnPrefer
                 val enabled = newValue as Boolean
                 DolbyCore.setGamingEnabled(context, enabled)
                 DolbyGamingService.sync(context)
-            }
-            uhqPref -> {
-                val enabled = newValue as Boolean
-                SoundAliveCore.setUhqUpscalerEnabled(context, enabled)
             }
         }
         return true
@@ -135,18 +100,6 @@ class SoundAliveFragment : SettingsBasePreferenceFragment(), Preference.OnPrefer
         val saAvailable = SoundAliveCore.isAvailable()
         equalizerPref.isEnabled = saAvailable
         equalizerPref.summary = SoundAliveCore.getPresetName(context)
-
-        val uhqSupportedOutput = SoundAliveCore.isUhqSupportedOutput(context)
-        val uhqSelectable = saAvailable && uhqSupportedOutput
-        uhqPref.isVisible = saAvailable
-        uhqPref.isEnabled = uhqSelectable
-        uhqPref.isChecked = uhqSelectable && SoundAliveCore.isUhqUpscalerEnabled(context)
-        uhqPref.summary =
-            if (uhqSupportedOutput) {
-                getString(R.string.soundalive_uhq_summary)
-            } else {
-                getString(R.string.soundalive_uhq_connect_headphones)
-            }
 
         val adaptIntent = Intent(ACTION_ADAPT_SOUND)
         val adaptInstalled = context.packageManager.resolveActivity(adaptIntent, 0) != null
