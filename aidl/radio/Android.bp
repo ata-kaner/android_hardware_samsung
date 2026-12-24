@@ -90,6 +90,7 @@ cc_binary {
         "android.hardware.radio.sim-V5-ndk",
         "android.hardware.radio.voice-V5-ndk",
         "libbinder_ndk",
+        "libfloatingfeature",
         "libhardware_legacy",
         "libhidlbase",
         "libril-samsung",

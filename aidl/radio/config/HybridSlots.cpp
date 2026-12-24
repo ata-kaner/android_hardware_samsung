@@ -7,6 +7,7 @@
 
 #include "config/HybridSlots.h"
 
+#include <SemFloatingFeature.h>
 #include <android-base/file.h>
 #include <android-base/logging.h>
 #include <android-base/properties.h>
@@ -37,9 +38,7 @@ constexpr char kCache[] = "/data/vendor/secradio/hybrid_slots";
 
 // libsec-ril copies this into persist.ril.esim.slotswitch, but on a fresh /data only after it has
 // reported the first slot status.
-constexpr char kFloatingFeature[] = "/vendor/etc/floating_feature.xml";
-constexpr char kTsds2Feature[] =
-        "<SEC_FLOATING_FEATURE_COMMON_CONFIG_EMBEDDED_SIM_SLOTSWITCH>tsds2</";
+constexpr char kSlotSwitchFeature[] = "SEC_FLOATING_FEATURE_COMMON_CONFIG_EMBEDDED_SIM_SLOTSWITCH";
 
 config::SimSlotStatus inactive(config::SimSlotStatus slot) {
     for (auto& port : slot.portInfo) {
@@ -73,10 +72,10 @@ HybridSlots& HybridSlots::get() {
 }
 
 HybridSlots::HybridSlots() {
-    std::string features;
-    mEnabled = ::android::base::ReadFileToString(kFloatingFeature, &features)
-                       ? features.find(kTsds2Feature) != std::string::npos
-                       : ::android::base::GetProperty("persist.ril.esim.slotswitch", "") == "tsds2";
+    const std::string slotSwitch = SemFloatingFeature::getInstance()->getString(kSlotSwitchFeature);
+    mEnabled = (!slotSwitch.empty() ? slotSwitch
+                                    : ::android::base::GetProperty("persist.ril.esim.slotswitch",
+                                                                   "")) == "tsds2";
     mEuiccActive = euiccConnected();
     load();
 }
