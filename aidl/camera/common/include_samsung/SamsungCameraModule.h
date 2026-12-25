@@ -21,6 +21,8 @@ class SamsungCameraModule : public CameraModule {
 
     bool isSetTorchModeStrengthSupported();
     int setTorchModeStrength(const char* camera_id, bool enable, int strength);
+    int getCameraDeviceVersion(int cameraId, uint32_t* version);
+    int getDeviceVersion(int cameraId);
 
   private:
     camera_module_t* mModule;

@@ -35,6 +35,30 @@ int SamsungCameraModule::setTorchModeStrength(const char* camera_id, bool enable
     return res;
 }
 
+int SamsungCameraModule::getCameraDeviceVersion(int cameraId, uint32_t* version) {
+#ifdef CAMERA_NEEDS_SEC_QCOM_RESERVED_FIELD
+    if (getModuleApiVersion() >= CAMERA_MODULE_API_VERSION_2_5 &&
+        mModule->get_camera_device_version != nullptr) {
+        ATRACE_BEGIN("camera_module->get_camera_device_version");
+        int res = mModule->get_camera_device_version(cameraId, version);
+        ATRACE_END();
+        return res;
+    }
+#else
+    (void)cameraId;
+    (void)version;
+#endif
+    return INVALID_OPERATION;
+}
+
+int SamsungCameraModule::getDeviceVersion(int cameraId) {
+    uint32_t version = 0;
+    if (getCameraDeviceVersion(cameraId, &version) == OK) {
+        return version;
+    }
+    return CameraModule::getDeviceVersion(cameraId);
+}
+
 }  // namespace helper
 }  // namespace common
 }  // namespace camera
