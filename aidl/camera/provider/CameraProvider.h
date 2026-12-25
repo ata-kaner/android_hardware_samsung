@@ -12,6 +12,7 @@
 #include <aidl/android/hardware/camera/provider/BnCameraProvider.h>
 
 #include <map>
+#include <unordered_set>
 
 namespace android {
 namespace hardware {
@@ -57,6 +58,7 @@ class CameraProvider : public BnCameraProvider, protected camera_module_callback
     sp<SamsungCameraModule> mModule;
 
     int mNumberOfLegacyCameras;
+    std::unordered_set<int> mExtraCameraIds;
     std::map<std::string, camera_device_status_t> mCameraStatusMap;  // camera id -> status
     SortedVector<std::string> mCameraIds;  // the "0"/"1" legacy camera Ids
     // (cameraId string, hidl device name) pairs
@@ -67,6 +69,9 @@ class CameraProvider : public BnCameraProvider, protected camera_module_callback
     bool mInitFailed;
     bool initCamera(int id);
     bool initialize();
+    bool isInternalCameraId(int id) const {
+        return id < mNumberOfLegacyCameras || mExtraCameraIds.count(id) > 0;
+    }
 
     std::vector<VendorTagSection> mVendorTagSections;
     bool setUpVendorTags();

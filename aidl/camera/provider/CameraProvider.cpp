@@ -230,10 +230,9 @@ bool CameraProvider::initialize() {
     };
     for (int i : extraIDs) {
         if (initCamera(i)) {
-            mModule.clear();
-            return true;
+            ALOGW("%s: Failed to initialize extra camera ID %d, skipping", __FUNCTION__, i);
         } else {
-            mNumberOfLegacyCameras++;
+            mExtraCameraIds.insert(i);
         }
     }
 
@@ -356,7 +355,7 @@ ndk::ScopedAStatus CameraProvider::setCallback(
     for (auto const& statusPair : mCameraStatusMap) {
         int id = std::stoi(statusPair.first);
         auto status = static_cast<CameraDeviceStatus>(statusPair.second);
-        if (id >= mNumberOfLegacyCameras && status != CameraDeviceStatus::NOT_PRESENT) {
+        if (!isInternalCameraId(id) && status != CameraDeviceStatus::NOT_PRESENT) {
             addDeviceNames(id, status, true);
         }
     }
@@ -379,7 +378,7 @@ ndk::ScopedAStatus CameraProvider::getCameraIdList(std::vector<std::string>* _ai
     }
 
     for (auto const& deviceNamePair : mCameraDeviceNames) {
-        if (std::stoi(deviceNamePair.first) >= mNumberOfLegacyCameras) {
+        if (!isInternalCameraId(std::stoi(deviceNamePair.first))) {
             // External camera devices must be reported through the device status change callback,
             // not in this list.
             continue;
