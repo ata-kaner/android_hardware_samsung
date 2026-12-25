@@ -155,6 +155,7 @@ __BEGIN_DECLS
 #define CAMERA_MODULE_API_VERSION_2_3 HARDWARE_MODULE_API_VERSION(2, 3)
 #define CAMERA_MODULE_API_VERSION_2_4 HARDWARE_MODULE_API_VERSION(2, 4)
 #define CAMERA_MODULE_API_VERSION_2_5 HARDWARE_MODULE_API_VERSION(2, 5)
+#define CAMERA_MODULE_API_VERSION_2_6 HARDWARE_MODULE_API_VERSION(2, 6)
 
 #define CAMERA_MODULE_API_VERSION_CURRENT CAMERA_MODULE_API_VERSION_2_5
 
@@ -808,6 +809,18 @@ typedef struct camera_stream_combination {
 
 } camera_stream_combination_t;
 
+#define MAX_CONCURRENT_CAMERA_NUM 2
+
+typedef struct concurrent_camera_combination {
+    uint32_t numCameras;
+    uint32_t concurrentCamArray[MAX_CONCURRENT_CAMERA_NUM];
+} concurrent_camera_combination_t;
+
+typedef struct cameraid_stream_combination {
+    uint32_t fwkCameraId;
+    camera_stream_combination_t* streamConfig;
+} cameraid_stream_combination_t;
+
 /**
  * device_state_t:
  *
@@ -1242,32 +1255,20 @@ typedef struct camera_module {
     void (*notify_device_state_change)(uint64_t deviceState);
 
 #ifdef CAMERA_NEEDS_SEC_QCOM_RESERVED_FIELD
-    /**
-     * Slot 10 is unused, then the two concurrent-streaming members. Just 3 reserved ones
-     * because `concurrent_camera_combination` and `cameraid_stream_combination` do not exist
-     * in AOSP.
-     *
-     * void* reserved0;
-     * int (*get_concurrent_streaming_camera_ids)(uint32_t*, concurrent_camera_combination**);
-     * int (*is_concurrent_stream_combination_supported)(uint32_t,
-     *                                                   const cameraid_stream_combination*);
-     */
-    void* reserved0[3];
+    int (*get_camera_device_version)(int camera_id, uint32_t* version);
 #endif
 
-    /**
-     * set_torch_mode_strength:
-     *
-     * Same as set_torch_mode but with support for specifying the strength level.
-     *
-     */
     int (*set_torch_mode_strength)(const char* camera_id, bool enabled, int32_t strength);
 
 #ifdef CAMERA_NEEDS_SEC_QCOM_RESERVED_FIELD
-    void* reserved1[1];
+    int (*get_concurrent_streaming_camera_ids)(uint32_t* num_combinations,
+                                               concurrent_camera_combination_t** combinations);
+
+    int (*is_concurrent_stream_combination_supported)(
+            uint32_t num_combinations, const cameraid_stream_combination_t* combinations);
 #else
     /* reserved for future use */
-    void* reserved1[2];
+    void* reserved[2];
 #endif
 } camera_module_t;
 
