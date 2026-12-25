@@ -947,6 +947,28 @@ void CameraDeviceSession::updateBufferCaches(const std::vector<BufferCache>& cac
     }
 }
 
+android_dataspace CameraDeviceSession::mapToLegacyDataspace(android_dataspace dataSpace) const {
+    if (mDeviceVersion <= CAMERA_DEVICE_API_VERSION_3_3) {
+        switch (dataSpace) {
+            case HAL_DATASPACE_V0_SRGB_LINEAR:
+                return HAL_DATASPACE_SRGB_LINEAR;
+            case HAL_DATASPACE_V0_SRGB:
+                return HAL_DATASPACE_SRGB;
+            case HAL_DATASPACE_V0_JFIF:
+                return HAL_DATASPACE_JFIF;
+            case HAL_DATASPACE_V0_BT601_625:
+                return HAL_DATASPACE_BT601_625;
+            case HAL_DATASPACE_V0_BT601_525:
+                return HAL_DATASPACE_BT601_525;
+            case HAL_DATASPACE_V0_BT709:
+                return HAL_DATASPACE_BT709;
+            default:
+                return dataSpace;
+        }
+    }
+    return dataSpace;
+}
+
 bool CameraDeviceSession::preProcessConfigurationLocked(
         const StreamConfiguration& requestedConfiguration,
         camera3_stream_configuration_t* stream_list /*out*/,
@@ -968,7 +990,7 @@ bool CameraDeviceSession::preProcessConfigurationLocked(
             convertFromAidl(requestedConfiguration.streams[i], &stream);
             mStreamMap[id] = stream;
             mPhysicalCameraIdMap[id] = requestedConfiguration.streams[i].physicalCameraId;
-            mStreamMap[id].data_space = mStreamMap[id].data_space;
+            mStreamMap[id].data_space = mapToLegacyDataspace(mStreamMap[id].data_space);
             mCirculatingBuffers.emplace(stream.mId, CirculatingBuffers{});
         } else {
             // width/height/format must not change, but usage/rotation might need to change.
@@ -981,8 +1003,8 @@ bool CameraDeviceSession::preProcessConfigurationLocked(
                 return false;
             }
             mStreamMap[id].format = (int)requestedConfiguration.streams[i].format;
-            mStreamMap[id].data_space =
-                    (android_dataspace_t)requestedConfiguration.streams[i].dataSpace;
+            mStreamMap[id].data_space = mapToLegacyDataspace(
+                    (android_dataspace_t)requestedConfiguration.streams[i].dataSpace);
             mStreamMap[id].rotation = (int)requestedConfiguration.streams[i].rotation;
             mStreamMap[id].usage = (uint32_t)requestedConfiguration.streams[i].usage;
         }

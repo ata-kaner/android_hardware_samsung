@@ -102,6 +102,7 @@ class CameraDeviceSession : public BnCameraDeviceSession, protected camera3_call
     bool preProcessConfigurationLocked(const StreamConfiguration& requestedConfiguration,
                                        camera3_stream_configuration_t* stream_list /*out*/,
                                        std::vector<camera3_stream_t*>* streams /*out*/);
+    android_dataspace mapToLegacyDataspace(android_dataspace dataSpace) const;
     void postProcessConfigurationLocked(const StreamConfiguration& requestedConfiguration);
     void postProcessConfigurationFailureLocked(const StreamConfiguration& requestedConfiguration);
     Status processOneCaptureRequest(const CaptureRequest& request);
