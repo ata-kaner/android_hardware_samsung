@@ -1168,8 +1168,38 @@ ndk::ScopedAStatus CameraDeviceSession::getCaptureResultMetadataQueue(
 ndk::ScopedAStatus CameraDeviceSession::isReconfigurationRequired(
         const CameraMetadata& in_oldSessionParams, const CameraMetadata& in_newSessionParams,
         bool* _aidl_return) {
-    // reconfiguration required if there is any change in the session params
-    *_aidl_return = in_oldSessionParams != in_newSessionParams;
+    if (_aidl_return == nullptr) {
+        return fromStatus(Status::ILLEGAL_ARGUMENT);
+    }
+
+    if (mDevice->ops->is_reconfiguration_required != nullptr) {
+        const camera_metadata_t* oldParams = nullptr;
+        const camera_metadata_t* newParams = nullptr;
+        if (!convertFromAidl(in_oldSessionParams, &oldParams) ||
+            !convertFromAidl(in_newSessionParams, &newParams) || oldParams == nullptr ||
+            newParams == nullptr) {
+            *_aidl_return = true;
+            return fromStatus(Status::ILLEGAL_ARGUMENT);
+        }
+
+        int ret = mDevice->ops->is_reconfiguration_required(mDevice, oldParams, newParams);
+        switch (ret) {
+            case 0:
+                *_aidl_return = true;
+                return fromStatus(Status::OK);
+            case -EINVAL:
+                *_aidl_return = false;
+                return fromStatus(Status::OK);
+            case -ENOSYS:
+                *_aidl_return = true;
+                return fromStatus(Status::OPERATION_NOT_SUPPORTED);
+            default:
+                *_aidl_return = true;
+                return fromStatus(Status::INTERNAL_ERROR);
+        }
+    }
+
+    *_aidl_return = (in_oldSessionParams != in_newSessionParams);
     return fromStatus(Status::OK);
 }
 
