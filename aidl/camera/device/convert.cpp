@@ -110,7 +110,7 @@ void convertFromAidl(const Stream& src, Camera3Stream* dst) {
     dst->format = (int)src.format;
     dst->data_space = (android_dataspace_t)src.dataSpace;
     dst->rotation = (int)src.rotation;
-    dst->usage = (uint32_t)src.usage;
+    dst->usage = static_cast<decltype(dst->usage)>(src.usage);
     // Fields to be filled by HAL (max_buffers, priv) are initialized to 0
     dst->max_buffers = 0;
     dst->priv = 0;

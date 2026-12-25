@@ -1018,7 +1018,8 @@ bool CameraDeviceSession::preProcessConfigurationLocked(
             mStreamMap[id].data_space = mapToLegacyDataspace(
                     (android_dataspace_t)requestedConfiguration.streams[i].dataSpace);
             mStreamMap[id].rotation = (int)requestedConfiguration.streams[i].rotation;
-            mStreamMap[id].usage = (uint32_t)requestedConfiguration.streams[i].usage;
+            mStreamMap[id].usage = static_cast<decltype(mStreamMap[id].usage)>(
+                    requestedConfiguration.streams[i].usage);
         }
         // It is possible for the entry in 'mStreamMap' to get initialized by an older
         // HIDL API. Make sure that the physical id is always initialized when using
