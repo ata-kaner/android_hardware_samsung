@@ -1260,15 +1260,15 @@ typedef struct camera_module {
 
     int (*set_torch_mode_strength)(const char* camera_id, bool enabled, int32_t strength);
 
-#ifdef CAMERA_NEEDS_SEC_QCOM_RESERVED_FIELD
     int (*get_concurrent_streaming_camera_ids)(uint32_t* num_combinations,
                                                concurrent_camera_combination_t** combinations);
 
     int (*is_concurrent_stream_combination_supported)(
             uint32_t num_combinations, const cameraid_stream_combination_t* combinations);
-#else
+
+#ifndef CAMERA_NEEDS_SEC_QCOM_RESERVED_FIELD
     /* reserved for future use */
-    void* reserved[2];
+    void* reserved[1];
 #endif
 } camera_module_t;
 

@@ -61,7 +61,6 @@ int SamsungCameraModule::getDeviceVersion(int cameraId) {
 
 int SamsungCameraModule::getConcurrentStreamingCameraIds(
         uint32_t* numCombinations, concurrent_camera_combination_t** combinations) {
-#ifdef CAMERA_NEEDS_SEC_QCOM_RESERVED_FIELD
     if (getModuleApiVersion() >= CAMERA_MODULE_API_VERSION_2_5 &&
         mModule->get_concurrent_streaming_camera_ids != nullptr) {
         ATRACE_BEGIN("camera_module->get_concurrent_streaming_camera_ids");
@@ -69,16 +68,11 @@ int SamsungCameraModule::getConcurrentStreamingCameraIds(
         ATRACE_END();
         return res;
     }
-#else
-    (void)numCombinations;
-    (void)combinations;
-#endif
     return INVALID_OPERATION;
 }
 
 int SamsungCameraModule::isConcurrentStreamCombinationSupported(
         uint32_t numCombinations, const cameraid_stream_combination_t* combinations) {
-#ifdef CAMERA_NEEDS_SEC_QCOM_RESERVED_FIELD
     if (getModuleApiVersion() >= CAMERA_MODULE_API_VERSION_2_5 &&
         mModule->is_concurrent_stream_combination_supported != nullptr) {
         ATRACE_BEGIN("camera_module->is_concurrent_stream_combination_supported");
@@ -86,10 +80,6 @@ int SamsungCameraModule::isConcurrentStreamCombinationSupported(
         ATRACE_END();
         return res;
     }
-#else
-    (void)numCombinations;
-    (void)combinations;
-#endif
     return INVALID_OPERATION;
 }
 
