@@ -1758,6 +1758,16 @@ typedef struct camera3_stream {
      */
     const char* physical_camera_id;
 
+#ifdef CAMERA_NEEDS_SEC_QCOM_STREAM_LAYOUT
+    uint32_t option;
+    int32_t crop_info[4];
+    uint64_t stream_timestamp;
+    struct {
+        uint32_t min;
+        uint32_t max;
+    } fps;
+#endif
+
     /* reserved for future use */
     void* reserved[6];
 

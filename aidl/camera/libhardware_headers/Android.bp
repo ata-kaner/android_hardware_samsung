@@ -17,6 +17,9 @@ cc_defaults {
     }) + select(soong_config_variable("samsungCameraVars", "needs_sec_qcom_reserved_field"), {
         true: ["-DCAMERA_NEEDS_SEC_QCOM_RESERVED_FIELD"],
         default: [],
+    }) + select(soong_config_variable("samsungCameraVars", "needs_sec_qcom_stream_layout"), {
+        true: ["-DCAMERA_NEEDS_SEC_QCOM_STREAM_LAYOUT"],
+        default: [],
     }) + select(soong_config_variable("samsungCameraVars", "needs_sec_reserved_field"), {
         true: ["-DCAMERA_NEEDS_SEC_RESERVED_FIELD"],
         default: [],
