@@ -34,6 +34,8 @@ namespace implementation {
 using ::aidl::android::hardware::camera::common::Status;
 using ::aidl::android::hardware::camera::device::BnCameraDeviceSession;
 using ::aidl::android::hardware::camera::device::BufferCache;
+using ::aidl::android::hardware::camera::device::BufferRequest;
+using ::aidl::android::hardware::camera::device::BufferRequestStatus;
 using ::aidl::android::hardware::camera::device::CameraMetadata;
 using ::aidl::android::hardware::camera::device::CameraOfflineSessionInfo;
 using ::aidl::android::hardware::camera::device::CaptureRequest;
@@ -44,6 +46,9 @@ using ::aidl::android::hardware::camera::device::ICameraOfflineSession;
 using ::aidl::android::hardware::camera::device::NotifyMsg;
 using ::aidl::android::hardware::camera::device::RequestTemplate;
 using ::aidl::android::hardware::camera::device::StreamBuffer;
+using ::aidl::android::hardware::camera::device::StreamBufferRequestError;
+using ::aidl::android::hardware::camera::device::StreamBufferRet;
+using ::aidl::android::hardware::camera::device::StreamBuffersVal;
 using ::aidl::android::hardware::camera::device::StreamConfiguration;
 using ::android::AidlMessageQueue;
 using ::android::hardware::camera::common::helper::HandleImporter;
@@ -57,6 +62,13 @@ typedef void(callbacks_process_capture_result_t)(const struct camera3_callback_o
                                                  const camera3_capture_result_t*);
 
 typedef void(callbacks_notify_t)(const struct camera3_callback_ops*, const camera3_notify_msg_t*);
+
+typedef camera3_buffer_request_status_t(callbacks_request_stream_buffers_t)(
+        const struct camera3_callback_ops*, uint32_t, const camera3_buffer_request_t*, uint32_t*,
+        camera3_stream_buffer_ret_t*);
+
+typedef void(callbacks_return_stream_buffers_t)(const struct camera3_callback_ops*, uint32_t,
+                                                const camera3_stream_buffer_t* const*);
 }
 
 class CameraDeviceSession : public BnCameraDeviceSession, protected camera3_callback_ops {
@@ -110,6 +122,12 @@ class CameraDeviceSession : public BnCameraDeviceSession, protected camera3_call
     // Method to pop buffer's bufferId from mBufferIdMaps
     // BUFFER_ID_NO_BUFFER is returned if no matching buffer is found
     uint64_t popBufferId(const buffer_handle_t& buf, int streamId);
+    void pushBufferId(const buffer_handle_t& buf, uint64_t bufId, int streamId);
+    Camera3Stream* getStreamPointer(int32_t streamId);
+    camera3_buffer_request_status_t requestStreamBuffers(
+            uint32_t num_buffer_reqs, const camera3_buffer_request_t* buffer_reqs,
+            uint32_t* num_returned_buf_reqs, camera3_stream_buffer_ret_t* returned_buf_reqs);
+    void returnStreamBuffers(uint32_t num_buffers, const camera3_stream_buffer_t* const* buffers);
 
     // By default camera service uses frameNumber/streamId pair to retrieve the buffer that
     // was sent to HAL. Override this implementation if HAL is using buffers from buffer management
@@ -151,7 +169,9 @@ class CameraDeviceSession : public BnCameraDeviceSession, protected camera3_call
     const bool mFreeBufEarly;
     bool mIsAELockAvailable;
     bool mDerivePostRawSensKey;
+    bool mSupportBufMgr = false;
     uint32_t mNumPartialResults;
+    const std::shared_ptr<ICameraDeviceCallback> mCallback;
     // Stream ID -> Camera3Stream cache
     std::map<int, Camera3Stream> mStreamMap;
 
@@ -380,6 +400,8 @@ class CameraDeviceSession : public BnCameraDeviceSession, protected camera3_call
      */
     static callbacks_process_capture_result_t sProcessCaptureResult;
     static callbacks_notify_t sNotify;
+    static callbacks_request_stream_buffers_t sRequestStreamBuffers;
+    static callbacks_return_stream_buffers_t sReturnStreamBuffers;
 };
 
 }  // namespace implementation
