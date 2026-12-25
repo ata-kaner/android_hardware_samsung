@@ -84,6 +84,15 @@ void convertToAidl(const Camera3Stream* src, HalStream* dst) {
         //  bi-directional stream to AIDL.
         ALOGW("%s: Stream type %d is not currently supported!", __FUNCTION__, src->stream_type);
     }
+#ifdef CAMERA_NEEDS_QCOM_HAL_STREAM
+    const auto* halStream = static_cast<const camera3_hal_stream_t*>(
+            src->reserved[0] != nullptr ? src->reserved[0] : src->reserved[1]);
+    if (halStream != nullptr) {
+        dst->overrideFormat = static_cast<PixelFormat>(halStream->override_format);
+        dst->producerUsage = static_cast<BufferUsage>(halStream->producer_usage);
+        dst->consumerUsage = static_cast<BufferUsage>(halStream->consumer_usage);
+    }
+#endif
 }
 
 void convertToAidl(const camera3_stream_configuration_t& src, std::vector<HalStream>* dst) {

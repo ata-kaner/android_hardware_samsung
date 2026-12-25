@@ -1784,6 +1784,15 @@ typedef struct camera3_stream {
 
 } camera3_stream_t;
 
+typedef struct camera3_hal_stream {
+    int32_t id;
+    int32_t override_format;
+    uint64_t producer_usage;
+    uint64_t consumer_usage;
+    uint32_t max_buffers;
+    int32_t override_data_space;
+} camera3_hal_stream_t;
+
 /**
  * camera3_stream_configuration_t:
  *

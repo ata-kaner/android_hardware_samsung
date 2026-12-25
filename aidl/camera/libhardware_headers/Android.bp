@@ -8,6 +8,9 @@ cc_defaults {
     cppflags: select(soong_config_variable("samsungCameraVars", "needs_fps_field"), {
         true: ["-DCAMERA_NEEDS_FPS_FIELD"],
         default: [],
+    }) + select(soong_config_variable("samsungCameraVars", "needs_qcom_hal_stream"), {
+        true: ["-DCAMERA_NEEDS_QCOM_HAL_STREAM"],
+        default: [],
     }) + select(soong_config_variable("samsungCameraVars", "needs_sec_get_cam_pos_v1"), {
         true: ["-DCAMERA_NEEDS_SEC_GET_CAM_POS_V1"],
         default: [],
