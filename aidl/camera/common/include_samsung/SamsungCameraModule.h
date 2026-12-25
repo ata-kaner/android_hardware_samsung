@@ -23,6 +23,10 @@ class SamsungCameraModule : public CameraModule {
     int setTorchModeStrength(const char* camera_id, bool enable, int strength);
     int getCameraDeviceVersion(int cameraId, uint32_t* version);
     int getDeviceVersion(int cameraId);
+    int getConcurrentStreamingCameraIds(uint32_t* numCombinations,
+                                        concurrent_camera_combination_t** combinations);
+    int isConcurrentStreamCombinationSupported(
+            uint32_t numCombinations, const cameraid_stream_combination_t* combinations);
 
   private:
     camera_module_t* mModule;

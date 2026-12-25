@@ -12,6 +12,7 @@
 #include <convert.h>
 #include <utils/Trace.h>
 
+#include <algorithm>
 #include <regex>
 
 namespace android {
@@ -450,17 +451,85 @@ ndk::ScopedAStatus CameraProvider::getConcurrentCameraIds(
         return fromStatus(Status::ILLEGAL_ARGUMENT);
     }
     *_aidl_return = {};
+
+    uint32_t numCombinations = 0;
+    concurrent_camera_combination_t* combinations = nullptr;
+    int res = mModule->getConcurrentStreamingCameraIds(&numCombinations, &combinations);
+    if (res == OK && combinations != nullptr) {
+        _aidl_return->resize(numCombinations);
+        for (uint32_t i = 0; i < numCombinations; i++) {
+            uint32_t numCams =
+                    std::min<uint32_t>(combinations[i].numCameras, MAX_CONCURRENT_CAMERA_NUM);
+            (*_aidl_return)[i].combination.resize(numCams);
+            for (uint32_t j = 0; j < numCams; j++) {
+                (*_aidl_return)[i].combination[j] =
+                        std::to_string(combinations[i].concurrentCamArray[j]);
+            }
+        }
+        delete[] combinations;
+    }
     return fromStatus(Status::OK);
 }
 
 ndk::ScopedAStatus CameraProvider::isConcurrentStreamCombinationSupported(
-        const std::vector<CameraIdAndStreamCombination>&, bool* _aidl_return) {
+        const std::vector<CameraIdAndStreamCombination>& in_configs, bool* _aidl_return) {
     if (_aidl_return == nullptr) {
         return fromStatus(Status::ILLEGAL_ARGUMENT);
     }
-    // No concurrent stream combinations are supported
     *_aidl_return = false;
-    return fromStatus(Status::OK);
+
+    std::vector<std::vector<camera_stream_t>> streamBuffers;
+    std::vector<camera_stream_combination_t> streamCombs;
+    std::vector<cameraid_stream_combination_t> camIdStreamCombs;
+    streamBuffers.reserve(in_configs.size());
+    streamCombs.reserve(in_configs.size());
+    camIdStreamCombs.reserve(in_configs.size());
+
+    for (const auto& cfg : in_configs) {
+        std::vector<camera_stream_t> streams(cfg.streamConfiguration.streams.size());
+        for (size_t i = 0; i < cfg.streamConfiguration.streams.size(); i++) {
+            const auto& s = cfg.streamConfiguration.streams[i];
+            streams[i].stream_type = static_cast<int>(s.streamType);
+            streams[i].width = s.width;
+            streams[i].height = s.height;
+            streams[i].format = static_cast<int>(s.format);
+            streams[i].data_space = static_cast<android_dataspace_t>(s.dataSpace);
+            streams[i].usage = static_cast<uint32_t>(s.usage);
+            streams[i].physical_camera_id = s.physicalCameraId.c_str();
+            streams[i].rotation = static_cast<int>(s.rotation);
+        }
+        streamBuffers.push_back(std::move(streams));
+
+        camera_stream_combination_t comb{};
+        comb.operation_mode = static_cast<uint32_t>(cfg.streamConfiguration.operationMode);
+        comb.num_streams = streamBuffers.back().size();
+        comb.streams = streamBuffers.back().data();
+        streamCombs.push_back(comb);
+
+        cameraid_stream_combination_t entry{};
+        entry.fwkCameraId = static_cast<uint32_t>(atoi(cfg.cameraId.c_str()));
+        entry.streamConfig = &streamCombs.back();
+        camIdStreamCombs.push_back(entry);
+    }
+
+    int res = mModule->isConcurrentStreamCombinationSupported(camIdStreamCombs.size(),
+                                                              camIdStreamCombs.data());
+    Status status = Status::OK;
+    switch (res) {
+        case NO_ERROR:
+            *_aidl_return = true;
+            break;
+        case BAD_VALUE:
+            break;
+        case INVALID_OPERATION:
+            status = Status::OPERATION_NOT_SUPPORTED;
+            break;
+        default:
+            ALOGE("%s: Unexpected error: %d", __FUNCTION__, res);
+            status = Status::INTERNAL_ERROR;
+            break;
+    }
+    return fromStatus(status);
 }
 
 }  // namespace implementation
