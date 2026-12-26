@@ -34,6 +34,7 @@
 #include <samsung-health/BatteryData.h>
 #include <samsung-health/ChargerLights.h>
 #include <samsung-health/SafetyMonitor.h>
+#include <samsung-health/SelfDischarge.h>
 #include <samsung-health/ShortDetection.h>
 #endif
 
@@ -47,6 +48,7 @@ using aidl::android::hardware::health::HealthInfo;
 static hardware::samsung::health::BatteryData batteryData;
 static hardware::samsung::health::ChargerLights chargerLights;
 static hardware::samsung::health::SafetyMonitor safetyMonitor;
+static hardware::samsung::health::SelfDischarge selfDischarge;
 static hardware::samsung::health::ShortDetection shortDetection;
 static bool gChargerMode = false;
 #endif
@@ -104,6 +106,7 @@ class SamsungHealth : public Health {
     void UpdateHealthInfo(HealthInfo* health_info) override {
         private_healthd_board_battery_update(health_info);
         if (gChargerMode) {
+            selfDischarge.Update();
             safetyMonitor.Update(*health_info);
             chargerLights.UpdateLed(*health_info, false);
         }
