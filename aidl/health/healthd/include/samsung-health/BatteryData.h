@@ -103,7 +103,7 @@ class BatteryData {
     int ah_prev_temp_ = 0;                   // previous battery temperature (tenths degC)
     int ah_prev_level_ = 0;                  // previous battery level (%)
     bool ah_prev_charging_ = false;          // whether a charger was online at the previous poll
-    int ah_accum_time_ = 0;                  // seconds accumulated since the last flush
+    int ah_accum_time_ = kAgingFlushThreshold;  // flush initial sample on first update
     int32_t ah_cap_[kNumTempBuckets] = {};   // capacity (%) charged while in each temp bucket
     int64_t ah_time_[kNumTempBuckets] = {};  // seconds discharging in each temp bucket
     int64_t ah_ts_[kNumTempBuckets] = {};    // last time (s) each temp bucket was touched
