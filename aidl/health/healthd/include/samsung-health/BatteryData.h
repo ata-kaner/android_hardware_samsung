@@ -24,6 +24,7 @@ class BatteryData {
     void UpdateCapacityMax();
     void RestoreRepcap1st();
     void UpdateRepcap1st();
+    void RestoreFullCapacity();
     void RestoreBattType();
 
     void RestoreErrWthm();
@@ -38,6 +39,8 @@ class BatteryData {
     const char* kCapacityMaxEfs = "/efs/Battery/batt_capacity_max";
     const char* kRepcap1stSysfs = "/sys/class/power_supply/battery/batt_repcap_1st";
     const char* kRepcap1stEfs = "/efs/Battery/batt_repcap_1st";
+    const char* kFullCapacitySysfs = "/sys/class/power_supply/battery/batt_full_capacity";
+    const char* kFullCapacityEfs = "/efs/Battery/batt_full_capacity";
 
     const char* kPrevBattSysfs = "/sys/class/power_supply/battery/prev_battery_data";
     const char* kPrevBattEfs = "/efs/FactoryApp/prev_batt_data";

@@ -321,6 +321,18 @@ void BatteryData::UpdateRepcap1st() {
     }
 }
 
+void BatteryData::RestoreFullCapacity() {
+    if (access(kFullCapacitySysfs, W_OK) != 0) {
+        return;
+    }
+    std::string content;
+    int value = 0;
+    if (ReadFileToString(kFullCapacityEfs, &content) && ParseInt(Trim(content), &value) &&
+        value >= 0) {
+        WriteSysfs(kFullCapacitySysfs, std::to_string(value) + "\n");
+    }
+}
+
 void BatteryData::RestoreErrWthm() {
     if (access(kErrWthmSysfs, F_OK) != 0) {
         return;
