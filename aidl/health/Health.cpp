@@ -15,6 +15,8 @@
  * limitations under the License.
  */
 
+#include <unistd.h>
+
 #include <android-base/logging.h>
 #include <android/binder_interface_utils.h>
 #include <health-impl/Health.h>
@@ -146,6 +148,15 @@ int main(int argc, char** argv) {
     // make a default health service
     auto config = std::make_unique<healthd_config>();
     ::android::hardware::health::InitHealthdConfig(config.get());
+    if (access("/sys/class/power_supply/battery/time_to_full_now", R_OK) == 0) {
+        config->batteryChargeTimeToFullNowPath = "/sys/class/power_supply/battery/time_to_full_now";
+    }
+    if (access("/sys/class/power_supply/battery/battery_cycle", R_OK) == 0) {
+        config->batteryCycleCountPath = "/sys/class/power_supply/battery/battery_cycle";
+    }
+    if (access("/sys/class/power_supply/battery/batt_current_ua_avg", R_OK) == 0) {
+        config->batteryCurrentAvgPath = "/sys/class/power_supply/battery/batt_current_ua_avg";
+    }
 #ifdef __ANDROID_RECOVERY__
     auto binder = ndk::SharedRefBase::make<Health>(gInstanceName, std::move(config));
 #else
