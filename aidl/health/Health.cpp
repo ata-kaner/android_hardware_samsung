@@ -43,12 +43,6 @@ using aidl::android::hardware::health::HalHealthLoop;
 using aidl::android::hardware::health::Health;
 using aidl::android::hardware::health::HealthInfo;
 
-#ifndef __ANDROID_RECOVERY__
-static hardware::samsung::health::BatteryData batteryData;
-static hardware::samsung::health::ShortDetection shortDetection;
-static hardware::samsung::health::WirelessChargerAuth wirelessChargerAuth;
-#endif
-
 #if !CHARGER_FORCE_NO_UI
 using aidl::android::hardware::health::charger::ChargerCallback;
 using aidl::android::hardware::health::charger::ChargerModeMain;
@@ -57,76 +51,58 @@ using aidl::android::hardware::health::charger::ChargerModeMain;
 static constexpr const char* gInstanceName = "default";
 static constexpr std::string_view gChargerArg{"--charger"};
 
-#ifdef __ANDROID_RECOVERY__
-void private_healthd_board_init() {}
-int private_healthd_board_battery_update(HealthInfo*) {
-    return 0;
-}
-#else   // !__ANDROID__RECOVERY__
-void private_healthd_board_init() {
-    batteryData.RestoreBattType();
-    batteryData.RestoreRtcStatus();
-    shortDetection.RestoreCisdData();
-    batteryData.RestoreCapacityMax();
-    batteryData.RestoreRepcap1st();
-    batteryData.RestoreFullCapacity();
-    batteryData.RestoreBatteryCycle();
-    batteryData.RestoreAfterManufactured();
-    batteryData.RestorePrevBattData();
-    batteryData.RestoreErrWthm();
-    batteryData.RestoreUsbHwParam();
-    batteryData.InitCableCount();
-}
-
-int private_healthd_board_battery_update(HealthInfo* health_info) {
-    batteryData.UpdateSecPowerSupply(health_info);
-    batteryData.UpdateSecHealthStatus(health_info);
-    batteryData.UpdateBatteryProtection(health_info);
-    wirelessChargerAuth.Update(*health_info);
-    shortDetection.UpdateCableCount(*health_info);
-    shortDetection.UpdateCisdData();
-    batteryData.UpdateCapacityMax();
-    batteryData.UpdateRepcap1st();
-    batteryData.UpdatePrevBattData();
-    batteryData.UpdateAgingHistory(*health_info);
-    batteryData.UpdateErrWthm();
-    batteryData.UpdateUsbHwParam();
-    return 0;
-}
-
+#ifndef __ANDROID_RECOVERY__
 namespace aidl::android::hardware::health::implementation {
 
 class SamsungHealth : public Health {
   public:
-    SamsungHealth(std::string_view instance_name, std::unique_ptr<healthd_config>&& config,
-                  ::hardware::samsung::health::BatteryData* battery_data)
-        : Health(std::move(instance_name), std::move(config)), battery_data_(battery_data) {}
+    SamsungHealth(std::string_view instance_name, std::unique_ptr<healthd_config>&& config)
+        : Health(std::move(instance_name), std::move(config)) {}
+
+    void Init() {
+        battery_data_.RestoreBattType();
+        battery_data_.RestoreRtcStatus();
+        short_detection_.RestoreCisdData();
+        battery_data_.RestoreCapacityMax();
+        battery_data_.RestoreRepcap1st();
+        battery_data_.RestoreFullCapacity();
+        battery_data_.RestoreBatteryCycle();
+        battery_data_.RestoreAfterManufactured();
+        battery_data_.RestorePrevBattData();
+        battery_data_.RestoreErrWthm();
+        battery_data_.RestoreUsbHwParam();
+        battery_data_.InitCableCount();
+    }
 
     void SetCharger(std::shared_ptr<::hardware::samsung::health::SamsungCharger> charger) {
         charger_ = std::move(charger);
     }
 
     void UpdateHealthInfo(HealthInfo* health_info) override {
-        private_healthd_board_battery_update(health_info);
+        battery_data_.UpdateSecPowerSupply(health_info);
+        battery_data_.UpdateSecHealthStatus(health_info);
+        battery_data_.UpdateBatteryProtection(health_info);
+        wireless_auth_.Update(*health_info);
+        short_detection_.UpdateCableCount(*health_info);
+        short_detection_.UpdateCisdData();
+        battery_data_.UpdateCapacityMax();
+        battery_data_.UpdateRepcap1st();
+        battery_data_.UpdatePrevBattData();
+        battery_data_.UpdateAgingHistory(*health_info);
+        battery_data_.UpdateErrWthm();
+        battery_data_.UpdateUsbHwParam();
         if (charger_) {
             charger_->OnHealthInfoUpdate(*health_info);
         }
     }
 
     ndk::ScopedAStatus getChargingPolicy(BatteryChargingPolicy* out) override {
-        if (!battery_data_) {
-            return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
-        }
-        int val = battery_data_->GetChargingPolicy();
-        *out = static_cast<BatteryChargingPolicy>(val);
+        *out = static_cast<BatteryChargingPolicy>(battery_data_.GetChargingPolicy());
         return ndk::ScopedAStatus::ok();
     }
 
     ndk::ScopedAStatus setChargingPolicy(BatteryChargingPolicy in_value) override {
-        if (!battery_data_) {
-            return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
-        }
-        int ret = battery_data_->SetChargingPolicy(static_cast<int>(in_value));
+        int ret = battery_data_.SetChargingPolicy(static_cast<int>(in_value));
         if (ret == -ENOENT) {
             return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
         }
@@ -137,7 +113,9 @@ class SamsungHealth : public Health {
     }
 
   private:
-    ::hardware::samsung::health::BatteryData* battery_data_;
+    ::hardware::samsung::health::BatteryData battery_data_;
+    ::hardware::samsung::health::ShortDetection short_detection_;
+    ::hardware::samsung::health::WirelessChargerAuth wireless_auth_;
     std::shared_ptr<::hardware::samsung::health::SamsungCharger> charger_;
 };
 
@@ -202,10 +180,9 @@ int main(int argc, char** argv) {
 #else
     auto binder = ndk::SharedRefBase::make<
             aidl::android::hardware::health::implementation::SamsungHealth>(
-            gInstanceName, std::move(config), &batteryData);
+            gInstanceName, std::move(config));
+    binder->Init();
 #endif
-
-    private_healthd_board_init();
 
     if (argc >= 2 && argv[1] == gChargerArg) {
 #if !CHARGER_FORCE_NO_UI
