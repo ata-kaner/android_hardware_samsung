@@ -43,7 +43,17 @@ static bool WriteFileSync(const std::string& path, const std::string& data, bool
 }
 
 bool WriteSysfs(const std::string& path, const std::string& data) {
-    return WriteFileSync(path, data, false);
+    int fd = open(path.c_str(), O_WRONLY | O_CLOEXEC);
+    if (fd < 0) {
+        PLOG(ERROR) << "Could not open " << path;
+        return false;
+    }
+    bool ok = WriteFully(fd, data.data(), data.size());
+    if (!ok) {
+        PLOG(ERROR) << "Could not write " << path;
+    }
+    close(fd);
+    return ok;
 }
 
 bool WriteEfs(const std::string& path, const std::string& data) {
