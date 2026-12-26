@@ -26,6 +26,7 @@ class BatteryData {
     void UpdateRepcap1st();
     void RestoreFullCapacity();
     void RestoreBatteryCycle();
+    void RestoreAfterManufactured();
     void RestoreBattType();
 
     void RestoreErrWthm();
@@ -44,6 +45,8 @@ class BatteryData {
     const char* kFullCapacityEfs = "/efs/Battery/batt_full_capacity";
     const char* kBatteryCycleSysfs = "/sys/class/power_supply/battery/battery_cycle";
     const char* kDischargeLevelEfs = "/efs/FactoryApp/batt_discharge_level";
+    const char* kAfterManufacturedSysfs = "/sys/class/power_supply/battery/batt_after_manufactured";
+    const char* kAfterManufacturedEfs = "/efs/FactoryApp/batt_after_manufactured";
 
     const char* kPrevBattSysfs = "/sys/class/power_supply/battery/prev_battery_data";
     const char* kPrevBattEfs = "/efs/FactoryApp/prev_batt_data";

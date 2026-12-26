@@ -345,6 +345,18 @@ void BatteryData::RestoreBatteryCycle() {
     }
 }
 
+void BatteryData::RestoreAfterManufactured() {
+    if (access(kAfterManufacturedSysfs, W_OK) != 0) {
+        return;
+    }
+    std::string content;
+    int value = 0;
+    if (ReadFileToString(kAfterManufacturedEfs, &content) && ParseInt(Trim(content), &value) &&
+        value > 0) {
+        WriteSysfs(kAfterManufacturedSysfs, std::to_string(value) + "\n");
+    }
+}
+
 void BatteryData::RestoreErrWthm() {
     if (access(kErrWthmSysfs, F_OK) != 0) {
         return;
