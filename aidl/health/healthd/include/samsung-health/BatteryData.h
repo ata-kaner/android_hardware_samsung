@@ -18,6 +18,7 @@ class BatteryData {
     void RestorePrevBattData();
     void UpdatePrevBattData();
     void UpdateSecPowerSupply(::aidl::android::hardware::health::HealthInfo* health_info);
+    void UpdateSecHealthStatus(::aidl::android::hardware::health::HealthInfo* health_info);
     void UpdateAgingHistory(const ::aidl::android::hardware::health::HealthInfo& health_info);
     void FlushAgingHistory(int64_t now);
     void RestoreRtcStatus();
@@ -48,6 +49,7 @@ class BatteryData {
     const char* kWirelessSecTypeSysfs = "/sys/class/power_supply/wireless/sec_type";
     const char* kPogoOnlineSysfs = "/sys/class/power_supply/pogo/online";
     const char* kPogoSecTypeSysfs = "/sys/class/power_supply/pogo/sec_type";
+    const char* kHealthSysfs = "/sys/class/power_supply/battery/health";
     const char* kBatteryCycleSysfs = "/sys/class/power_supply/battery/battery_cycle";
     const char* kDischargeLevelEfs = "/efs/FactoryApp/batt_discharge_level";
     const char* kAfterManufacturedSysfs = "/sys/class/power_supply/battery/batt_after_manufactured";

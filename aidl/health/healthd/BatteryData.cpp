@@ -15,6 +15,7 @@
 #include "samsung-health/BatteryData.h"
 #include "samsung-health/Utils.h"
 
+using ::aidl::android::hardware::health::BatteryHealth;
 using ::aidl::android::hardware::health::HealthInfo;
 using ::android::base::ParseInt;
 using ::android::base::ReadFileToString;
@@ -82,6 +83,22 @@ void BatteryData::UpdateSecPowerSupply(HealthInfo* health_info) {
         if (ReadFileToString(kPogoSecTypeSysfs, &sec_type) && Trim(sec_type) == "POGO") {
             health_info->chargerDockOnline = true;
         }
+    }
+}
+
+void BatteryData::UpdateSecHealthStatus(HealthInfo* health_info) {
+    if (health_info->batteryHealth != BatteryHealth::UNKNOWN) {
+        return;
+    }
+    std::string val;
+    if (!ReadFileToString(kHealthSysfs, &val)) {
+        return;
+    }
+    std::string health = Trim(val);
+    if (health == "OverheatLimit") {
+        health_info->batteryHealth = BatteryHealth::OVERHEAT;
+    } else if (health == "Under voltage") {
+        health_info->batteryHealth = BatteryHealth::UNSPECIFIED_FAILURE;
     }
 }
 

@@ -74,6 +74,7 @@ void private_healthd_board_init() {
 
 int private_healthd_board_battery_update(HealthInfo* health_info) {
     batteryData.UpdateSecPowerSupply(health_info);
+    batteryData.UpdateSecHealthStatus(health_info);
     shortDetection.UpdateCableCount(*health_info);
     shortDetection.UpdateCisdData();
     batteryData.UpdateCapacityMax();
