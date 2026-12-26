@@ -42,6 +42,7 @@ class ShortDetection {
             {"cisd_tx_data", "/efs/FactoryApp/cisd_tx_data", false},
     };
 
+    bool initialized_ = false;
     bool prev_charger_online_ = false;
 };
 

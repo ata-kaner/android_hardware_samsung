@@ -47,6 +47,16 @@ void ShortDetection::RestoreCisdData() {
             WriteEfs(e.efs, "-1\n");
         }
     }
+
+    std::string wire_count_sysfs = std::string(kSysfsBase) + "/cisd_wire_count";
+    if (access(wire_count_sysfs.c_str(), W_OK) == 0) {
+        int count = 0;
+        std::string content;
+        if (ReadFileToString(kCableCountEfs, &content)) {
+            ParseInt(Trim(content), &count);
+        }
+        WriteSysfs(wire_count_sysfs, std::to_string(count) + "\n");
+    }
 }
 
 void ShortDetection::UpdateCisdData() {
@@ -82,6 +92,11 @@ void ShortDetection::UpdateCisdData() {
 
 void ShortDetection::UpdateCableCount(const HealthInfo& health_info) {
     bool online = health_info.chargerAcOnline || health_info.chargerUsbOnline;
+    if (!initialized_) {
+        prev_charger_online_ = online;
+        initialized_ = true;
+        return;
+    }
     bool was_online = prev_charger_online_;
     prev_charger_online_ = online;
     if (!online || was_online) {
