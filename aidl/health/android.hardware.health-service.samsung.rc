@@ -9,7 +9,7 @@ service vendor.charger /vendor/bin/hw/android.hardware.health-service.samsung --
     class charger
     seclabel u:r:charger_vendor:s0
     user system
-    group system wakelock input
+    group system wakelock input graphics
     capabilities SYS_BOOT
     file /dev/kmsg w
     file /sys/fs/pstore/console-ramoops-0 r
@@ -18,3 +18,9 @@ service vendor.charger /vendor/bin/hw/android.hardware.health-service.samsung --
 
 on charger
     chown system system /dev/graphics/fb0
+    chown system system /sys/class/leds/lcd-backlight/brightness
+    chmod 0660 /sys/class/leds/lcd-backlight/brightness
+    chown system system /sys/class/backlight/panel0-backlight/brightness
+    chmod 0660 /sys/class/backlight/panel0-backlight/brightness
+    chown system system /sys/class/power_supply/battery/lcd
+    chmod 0660 /sys/class/power_supply/battery/lcd
