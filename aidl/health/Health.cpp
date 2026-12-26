@@ -33,6 +33,7 @@
 #ifndef __ANDROID_RECOVERY__
 #include <samsung-health/BatteryData.h>
 #include <samsung-health/ChargerLights.h>
+#include <samsung-health/SafetyMonitor.h>
 #include <samsung-health/ShortDetection.h>
 #endif
 
@@ -45,6 +46,7 @@ using aidl::android::hardware::health::HealthInfo;
 #ifndef __ANDROID_RECOVERY__
 static hardware::samsung::health::BatteryData batteryData;
 static hardware::samsung::health::ChargerLights chargerLights;
+static hardware::samsung::health::SafetyMonitor safetyMonitor;
 static hardware::samsung::health::ShortDetection shortDetection;
 static bool gChargerMode = false;
 #endif
@@ -102,6 +104,7 @@ class SamsungHealth : public Health {
     void UpdateHealthInfo(HealthInfo* health_info) override {
         private_healthd_board_battery_update(health_info);
         if (gChargerMode) {
+            safetyMonitor.Update(*health_info);
             chargerLights.UpdateLed(*health_info, false);
         }
     }
@@ -141,7 +144,22 @@ namespace aidl::android::hardware::health {
 class ChargerCallbackImpl : public ChargerCallback {
   public:
     using ChargerCallback::ChargerCallback;
-    bool ChargerEnableSuspend() override { return true; }
+    bool ChargerEnableSuspend() override {
+#ifndef __ANDROID_RECOVERY__
+        if (safetyMonitor.ShouldInhibitSuspend()) {
+            return false;
+        }
+#endif
+        return true;
+    }
+    std::optional<bool> ChargerShouldKeepScreenOn() override {
+#ifndef __ANDROID_RECOVERY__
+        if (safetyMonitor.ShouldInhibitSuspend()) {
+            return true;
+        }
+#endif
+        return ChargerCallback::ChargerShouldKeepScreenOn();
+    }
 };
 }  // namespace aidl::android::hardware::health
 #endif
@@ -176,6 +194,7 @@ int main(int argc, char** argv) {
     if (argc >= 2 && argv[1] == gChargerArg) {
 #ifndef __ANDROID_RECOVERY__
         gChargerMode = true;
+        safetyMonitor.Init();
         chargerLights.Init();
         chargerLights.SetBacklight(255);
 #endif
