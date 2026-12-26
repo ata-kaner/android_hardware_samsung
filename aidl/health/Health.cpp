@@ -32,6 +32,7 @@
 
 #ifndef __ANDROID_RECOVERY__
 #include <samsung-health/BatteryData.h>
+#include <samsung-health/ChargerLights.h>
 #include <samsung-health/ShortDetection.h>
 #endif
 
@@ -43,7 +44,9 @@ using aidl::android::hardware::health::HealthInfo;
 
 #ifndef __ANDROID_RECOVERY__
 static hardware::samsung::health::BatteryData batteryData;
+static hardware::samsung::health::ChargerLights chargerLights;
 static hardware::samsung::health::ShortDetection shortDetection;
+static bool gChargerMode = false;
 #endif
 
 #if !CHARGER_FORCE_NO_UI
@@ -98,6 +101,9 @@ class SamsungHealth : public Health {
 
     void UpdateHealthInfo(HealthInfo* health_info) override {
         private_healthd_board_battery_update(health_info);
+        if (gChargerMode) {
+            chargerLights.UpdateLed(*health_info, false);
+        }
     }
 
     ndk::ScopedAStatus getChargingPolicy(BatteryChargingPolicy* out) override {
@@ -168,6 +174,11 @@ int main(int argc, char** argv) {
     private_healthd_board_init();
 
     if (argc >= 2 && argv[1] == gChargerArg) {
+#ifndef __ANDROID_RECOVERY__
+        gChargerMode = true;
+        chargerLights.Init();
+        chargerLights.SetBacklight(255);
+#endif
 #if !CHARGER_FORCE_NO_UI
         // If charger shouldn't have UI for your device, simply drop the line below
         // for your service implementation. This corresponds to

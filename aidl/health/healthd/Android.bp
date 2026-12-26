@@ -5,6 +5,7 @@ cc_library {
 
     srcs: [
         "BatteryData.cpp",
+        "ChargerLights.cpp",
         "ShortDetection.cpp",
         "Utils.cpp",
     ],
