@@ -16,6 +16,7 @@
 #include "samsung-health/Utils.h"
 
 using ::aidl::android::hardware::health::BatteryHealth;
+using ::aidl::android::hardware::health::BatteryStatus;
 using ::aidl::android::hardware::health::HealthInfo;
 using ::android::base::ParseInt;
 using ::android::base::ReadFileToString;
@@ -99,6 +100,25 @@ void BatteryData::UpdateSecHealthStatus(HealthInfo* health_info) {
         health_info->batteryHealth = BatteryHealth::OVERHEAT;
     } else if (health == "Under voltage") {
         health_info->batteryHealth = BatteryHealth::UNSPECIFIED_FAILURE;
+    }
+}
+
+void BatteryData::UpdateBatteryProtection(HealthInfo* health_info) {
+    if (health_info->batteryLevel < 85) {
+        return;
+    }
+    std::string val;
+    int full_cap = 0;
+    if (!ReadFileToString(kFullCapacitySysfs, &val) || !ParseInt(Trim(val), &full_cap) ||
+        full_cap <= 0 || full_cap >= 100) {
+        return;
+    }
+    uint32_t misc_event = 0;
+    if (!ReadFileToString(kMiscEventSysfs, &val) || !android::base::ParseUint(Trim(val), &misc_event)) {
+        return;
+    }
+    if (misc_event & (1u << 24)) {
+        health_info->batteryStatus = BatteryStatus::FULL;
     }
 }
 
