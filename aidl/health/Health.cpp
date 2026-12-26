@@ -61,6 +61,7 @@ class SamsungHealth : public Health {
 
     void Init() {
         battery_data_.RestoreBattType();
+        battery_data_.RestorePrevBattData();
         battery_data_.RestoreRtcStatus();
         short_detection_.RestoreCisdData();
         battery_data_.RestoreCapacityMax();
@@ -68,7 +69,6 @@ class SamsungHealth : public Health {
         battery_data_.RestoreFullCapacity();
         battery_data_.RestoreBatteryCycle();
         battery_data_.RestoreAfterManufactured();
-        battery_data_.RestorePrevBattData();
         battery_data_.RestoreErrWthm();
         battery_data_.RestoreUsbHwParam();
         battery_data_.InitCableCount();

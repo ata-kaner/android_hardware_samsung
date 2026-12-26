@@ -40,6 +40,9 @@ int ChargingTempBucket(int temp) {
 BatteryData::BatteryData() {}
 
 void BatteryData::RestorePrevBattData() {
+    if (access(kPrevBattEfs, F_OK) != 0) {
+        WriteEfs(kPrevBattEfs, "0, 0, 0, 0\n");
+    }
     if (access(kPrevBattSysfs, W_OK) != 0) {
         return;
     }
