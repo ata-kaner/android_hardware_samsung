@@ -81,10 +81,17 @@ void ShortDetection::UpdateCisdData() {
 }
 
 void ShortDetection::UpdateCableCount(const HealthInfo& health_info) {
-    bool online = isChargerOnline(health_info);
+    bool online = health_info.chargerAcOnline || health_info.chargerUsbOnline;
     bool was_online = prev_charger_online_;
     prev_charger_online_ = online;
     if (!online || was_online) {
+        return;
+    }
+
+    int batt_online = 0;
+    std::string online_str;
+    if (ReadFileToString(std::string(kSysfsBase) + "/online", &online_str) &&
+        ParseInt(Trim(online_str), &batt_online) && batt_online == 10) {
         return;
     }
 
