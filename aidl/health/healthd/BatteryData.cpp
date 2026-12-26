@@ -67,6 +67,24 @@ void BatteryData::UpdatePrevBattData() {
     WriteEfs(kPrevBattEfs, sysfs_trim + "\n");
 }
 
+void BatteryData::UpdateSecPowerSupply(HealthInfo* health_info) {
+    std::string val;
+    if (!health_info->chargerWirelessOnline && ReadFileToString(kWirelessOnlineSysfs, &val) &&
+        Trim(val) != "0") {
+        std::string sec_type;
+        if (ReadFileToString(kWirelessSecTypeSysfs, &sec_type) && Trim(sec_type) == "Wireless") {
+            health_info->chargerWirelessOnline = true;
+        }
+    }
+    if (!health_info->chargerDockOnline && ReadFileToString(kPogoOnlineSysfs, &val) &&
+        Trim(val) != "0") {
+        std::string sec_type;
+        if (ReadFileToString(kPogoSecTypeSysfs, &sec_type) && Trim(sec_type) == "POGO") {
+            health_info->chargerDockOnline = true;
+        }
+    }
+}
+
 void BatteryData::UpdateAgingHistory(const HealthInfo& health_info) {
     int64_t now = static_cast<int64_t>(time(nullptr));
     bool charging = isChargerOnline(health_info);
