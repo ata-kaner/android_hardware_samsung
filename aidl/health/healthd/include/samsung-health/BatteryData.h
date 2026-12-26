@@ -38,6 +38,7 @@ class BatteryData {
     void UpdateUsbHwParam();
     void InitCableCount();
 
+    int GetBsoh();
     int GetChargingPolicy();
     int SetChargingPolicy(int policy);
 

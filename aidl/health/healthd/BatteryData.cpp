@@ -484,6 +484,41 @@ void BatteryData::InitCableCount() {
     }
 }
 
+int BatteryData::GetBsoh() {
+    std::string val;
+    if (access(kSbpFgSoeSysfs, R_OK) == 0 && access(kSbpFg2SoeSysfs, R_OK) == 0) {
+        int fg1 = 0;
+        int fg2 = 0;
+        if (ReadFileToString(kSbpFgSoeSysfs, &val)) ParseInt(Trim(val), &fg1);
+        if (ReadFileToString(kSbpFg2SoeSysfs, &val)) ParseInt(Trim(val), &fg2);
+        return (fg1 + fg2) / 2;
+    }
+    if (access(kStateOfHealthSysfs, R_OK) == 0) {
+        int soh = 0;
+        if (ReadFileToString(kStateOfHealthSysfs, &val)) ParseInt(Trim(val), &soh);
+        return soh;
+    }
+    if (access(kBsohEfs, R_OK) == 0) {
+        if (!ReadFileToString(kBsohEfs, &val)) {
+            return -1;
+        }
+        std::string trimmed = Trim(val);
+        char* end = nullptr;
+        errno = 0;
+        float f = std::strtof(trimmed.c_str(), &end);
+        if (errno != 0 || end == trimmed.c_str() || *end != '\0' || !std::isfinite(f)) {
+            return -1;
+        }
+        return static_cast<int>(f);
+    }
+    if (access(kAsocEfs, R_OK) == 0) {
+        int asoc = 0;
+        if (ReadFileToString(kAsocEfs, &val)) ParseInt(Trim(val), &asoc);
+        return asoc;
+    }
+    return 0;
+}
+
 int BatteryData::GetChargingPolicy() {
     std::string s;
     if (!ReadFileToString(kChargingPolicySysfs, &s)) {

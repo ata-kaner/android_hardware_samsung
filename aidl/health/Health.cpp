@@ -96,6 +96,17 @@ class SamsungHealth : public Health {
         }
     }
 
+    ndk::ScopedAStatus getBatteryHealthData(BatteryHealthData* out) override {
+        auto status = Health::getBatteryHealthData(out);
+        if (out->batteryStateOfHealth <= 0) {
+            int bsoh = battery_data_.GetBsoh();
+            if (bsoh > 0) {
+                out->batteryStateOfHealth = bsoh;
+            }
+        }
+        return status;
+    }
+
     ndk::ScopedAStatus getChargingPolicy(BatteryChargingPolicy* out) override {
         *out = static_cast<BatteryChargingPolicy>(battery_data_.GetChargingPolicy());
         return ndk::ScopedAStatus::ok();
