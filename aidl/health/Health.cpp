@@ -136,7 +136,13 @@ int main(int argc, char** argv) {
     // make a default health service
     auto config = std::make_unique<healthd_config>();
     ::android::hardware::health::InitHealthdConfig(config.get());
+#ifdef __ANDROID_RECOVERY__
     auto binder = ndk::SharedRefBase::make<Health>(gInstanceName, std::move(config));
+#else
+    auto binder = ndk::SharedRefBase::make<
+            aidl::android::hardware::health::implementation::SamsungHealth>(
+            gInstanceName, std::move(config), &batteryData);
+#endif
 
     private_healthd_board_init();
 
