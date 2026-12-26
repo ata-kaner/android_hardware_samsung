@@ -37,6 +37,20 @@ int ChargingTempBucket(int temp) {
 
 BatteryData::BatteryData() {}
 
+void BatteryData::RestorePrevBattData() {
+    if (access(kPrevBattSysfs, W_OK) != 0) {
+        return;
+    }
+    std::string efs_data;
+    if (!ReadFileToString(kPrevBattEfs, &efs_data)) {
+        return;
+    }
+    std::string trimmed = Trim(efs_data);
+    if (!trimmed.empty() && trimmed.size() < 1023) {
+        WriteSysfs(kPrevBattSysfs, trimmed + "\n");
+    }
+}
+
 void BatteryData::UpdatePrevBattData() {
     std::string sysfs_data;
     if (!ReadFileToString(kPrevBattSysfs, &sysfs_data)) {

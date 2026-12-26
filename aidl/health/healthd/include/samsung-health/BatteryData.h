@@ -15,6 +15,7 @@ namespace health {
 class BatteryData {
   public:
     BatteryData();
+    void RestorePrevBattData();
     void UpdatePrevBattData();
     void UpdateAgingHistory(const ::aidl::android::hardware::health::HealthInfo& health_info);
     void FlushAgingHistory(int64_t now);
