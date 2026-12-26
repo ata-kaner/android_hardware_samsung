@@ -17,8 +17,8 @@
 #include <android-base/logging.h>
 #include <android-base/strings.h>
 
+#include "samsung-charger/Vibrator.h"
 #include "samsung-health/Utils.h"
-#include "samsung-health/Vibrator.h"
 
 using ::android::base::ReadFileToString;
 using ::android::base::Trim;

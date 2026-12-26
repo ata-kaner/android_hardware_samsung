@@ -10,7 +10,7 @@
 
 #include <android-base/logging.h>
 
-#include "samsung-health/ChargerLights.h"
+#include "samsung-charger/ChargerLights.h"
 #include "samsung-health/Utils.h"
 
 using ::aidl::android::hardware::health::BatteryHealth;

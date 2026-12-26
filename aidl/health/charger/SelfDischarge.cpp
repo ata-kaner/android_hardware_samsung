@@ -13,7 +13,7 @@
 #include <android-base/parseint.h>
 #include <android-base/strings.h>
 
-#include "samsung-health/SelfDischarge.h"
+#include "samsung-charger/SelfDischarge.h"
 #include "samsung-health/Utils.h"
 
 using ::android::base::ParseInt;

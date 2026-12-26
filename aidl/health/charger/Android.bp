@@ -1,0 +1,24 @@
+cc_library_static {
+    name: "libsamsungcharger",
+    vendor: true,
+    export_include_dirs: ["include"],
+
+    srcs: [
+        "ChargerLights.cpp",
+        "SafetyMonitor.cpp",
+        "SamsungCharger.cpp",
+        "SelfDischarge.cpp",
+        "Vibrator.cpp",
+    ],
+
+    cflags: [
+        "-Wall",
+        "-Werror",
+    ],
+
+    shared_libs: [
+        "android.hardware.health-V5-ndk",
+        "libbase",
+        "libsamsunghealth",
+    ],
+}

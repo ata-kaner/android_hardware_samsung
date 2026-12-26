@@ -31,10 +31,8 @@
 #endif
 
 #ifndef __ANDROID_RECOVERY__
+#include <samsung-charger/SamsungCharger.h>
 #include <samsung-health/BatteryData.h>
-#include <samsung-health/ChargerLights.h>
-#include <samsung-health/SafetyMonitor.h>
-#include <samsung-health/SelfDischarge.h>
 #include <samsung-health/ShortDetection.h>
 #include <samsung-health/WirelessChargerAuth.h>
 #endif
@@ -47,12 +45,8 @@ using aidl::android::hardware::health::HealthInfo;
 
 #ifndef __ANDROID_RECOVERY__
 static hardware::samsung::health::BatteryData batteryData;
-static hardware::samsung::health::ChargerLights chargerLights;
-static hardware::samsung::health::SafetyMonitor safetyMonitor;
-static hardware::samsung::health::SelfDischarge selfDischarge;
 static hardware::samsung::health::ShortDetection shortDetection;
 static hardware::samsung::health::WirelessChargerAuth wirelessChargerAuth;
-static bool gChargerMode = false;
 #endif
 
 #if !CHARGER_FORCE_NO_UI
@@ -108,12 +102,14 @@ class SamsungHealth : public Health {
                   ::hardware::samsung::health::BatteryData* battery_data)
         : Health(std::move(instance_name), std::move(config)), battery_data_(battery_data) {}
 
+    void SetCharger(std::shared_ptr<::hardware::samsung::health::SamsungCharger> charger) {
+        charger_ = std::move(charger);
+    }
+
     void UpdateHealthInfo(HealthInfo* health_info) override {
         private_healthd_board_battery_update(health_info);
-        if (gChargerMode) {
-            selfDischarge.Update();
-            safetyMonitor.Update(*health_info);
-            chargerLights.UpdateLed(*health_info, false);
+        if (charger_) {
+            charger_->OnHealthInfoUpdate(*health_info);
         }
     }
 
@@ -142,6 +138,7 @@ class SamsungHealth : public Health {
 
   private:
     ::hardware::samsung::health::BatteryData* battery_data_;
+    std::shared_ptr<::hardware::samsung::health::SamsungCharger> charger_;
 };
 
 }  // namespace aidl::android::hardware::health::implementation
@@ -151,10 +148,16 @@ class SamsungHealth : public Health {
 namespace aidl::android::hardware::health {
 class ChargerCallbackImpl : public ChargerCallback {
   public:
+#ifndef __ANDROID_RECOVERY__
+    ChargerCallbackImpl(const std::shared_ptr<Health>& service,
+                        std::shared_ptr<::hardware::samsung::health::SamsungCharger> charger)
+        : ChargerCallback(service), charger_(std::move(charger)) {}
+#else
     using ChargerCallback::ChargerCallback;
+#endif
     bool ChargerEnableSuspend() override {
 #ifndef __ANDROID_RECOVERY__
-        if (safetyMonitor.ShouldInhibitSuspend()) {
+        if (charger_ && charger_->ShouldInhibitSuspend()) {
             return false;
         }
 #endif
@@ -162,12 +165,17 @@ class ChargerCallbackImpl : public ChargerCallback {
     }
     std::optional<bool> ChargerShouldKeepScreenOn() override {
 #ifndef __ANDROID_RECOVERY__
-        if (safetyMonitor.ShouldInhibitSuspend()) {
+        if (charger_ && charger_->ShouldInhibitSuspend()) {
             return true;
         }
 #endif
         return ChargerCallback::ChargerShouldKeepScreenOn();
     }
+
+  private:
+#ifndef __ANDROID_RECOVERY__
+    std::shared_ptr<::hardware::samsung::health::SamsungCharger> charger_;
+#endif
 };
 }  // namespace aidl::android::hardware::health
 #endif
@@ -200,19 +208,19 @@ int main(int argc, char** argv) {
     private_healthd_board_init();
 
     if (argc >= 2 && argv[1] == gChargerArg) {
-#ifndef __ANDROID_RECOVERY__
-        gChargerMode = true;
-        safetyMonitor.Init();
-        chargerLights.Init();
-        chargerLights.SetBacklight(255);
-#endif
 #if !CHARGER_FORCE_NO_UI
-        // If charger shouldn't have UI for your device, simply drop the line below
-        // for your service implementation. This corresponds to
-        // ro.charger.no_ui=true
+#ifndef __ANDROID_RECOVERY__
+        auto charger = std::make_shared<hardware::samsung::health::SamsungCharger>();
+        charger->Init();
+        binder->SetCharger(charger);
+        return ChargerModeMain(
+                binder, std::make_shared<aidl::android::hardware::health::ChargerCallbackImpl>(
+                                binder, std::move(charger)));
+#else
         return ChargerModeMain(
                 binder,
                 std::make_shared<aidl::android::hardware::health::ChargerCallbackImpl>(binder));
+#endif
 #endif
 
         LOG(INFO) << "Starting charger mode without UI.";

@@ -16,7 +16,7 @@
 #include <android-base/parseint.h>
 #include <android-base/strings.h>
 
-#include "samsung-health/SafetyMonitor.h"
+#include "samsung-charger/SafetyMonitor.h"
 
 using ::aidl::android::hardware::health::BatteryHealth;
 using ::aidl::android::hardware::health::BatteryStatus;

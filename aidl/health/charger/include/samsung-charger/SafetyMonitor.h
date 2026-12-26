@@ -13,7 +13,7 @@
 #include <mutex>
 #include <thread>
 
-#include "samsung-health/Vibrator.h"
+#include "samsung-charger/Vibrator.h"
 
 namespace hardware {
 namespace samsung {
