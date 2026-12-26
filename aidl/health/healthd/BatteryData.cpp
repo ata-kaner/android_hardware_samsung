@@ -288,6 +288,39 @@ void BatteryData::UpdateCapacityMax() {
     }
 }
 
+void BatteryData::RestoreRepcap1st() {
+    if (access(kRepcap1stSysfs, W_OK) != 0) {
+        return;
+    }
+    std::string content;
+    int value = 0;
+    if (ReadFileToString(kRepcap1stEfs, &content) && ParseInt(Trim(content), &value) && value > 0) {
+        oldRepcap1st = value;
+        WriteSysfs(kRepcap1stSysfs, std::to_string(value) + "\n");
+    } else {
+        oldRepcap1st = 0;
+    }
+}
+
+void BatteryData::UpdateRepcap1st() {
+    std::string content;
+    if (oldRepcap1st < 0) {
+        if (ReadFileToString(kRepcap1stEfs, &content)) {
+            ParseInt(Trim(content), &oldRepcap1st);
+        }
+    }
+    if (!ReadFileToString(kRepcap1stSysfs, &content)) {
+        return;
+    }
+    int value = 0;
+    if (!ParseInt(Trim(content), &value) || value == oldRepcap1st) {
+        return;
+    }
+    if (WriteEfs(kRepcap1stEfs, std::to_string(value) + "\n")) {
+        oldRepcap1st = value;
+    }
+}
+
 void BatteryData::RestoreErrWthm() {
     if (access(kErrWthmSysfs, F_OK) != 0) {
         return;

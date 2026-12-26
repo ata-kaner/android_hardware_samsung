@@ -22,6 +22,8 @@ class BatteryData {
     void RestoreRtcStatus();
     void RestoreCapacityMax();
     void UpdateCapacityMax();
+    void RestoreRepcap1st();
+    void UpdateRepcap1st();
     void RestoreBattType();
 
     void RestoreErrWthm();
@@ -34,6 +36,8 @@ class BatteryData {
   private:
     const char* kCapacityMaxSysfs = "/sys/class/power_supply/battery/batt_capacity_max";
     const char* kCapacityMaxEfs = "/efs/Battery/batt_capacity_max";
+    const char* kRepcap1stSysfs = "/sys/class/power_supply/battery/batt_repcap_1st";
+    const char* kRepcap1stEfs = "/efs/Battery/batt_repcap_1st";
 
     const char* kPrevBattSysfs = "/sys/class/power_supply/battery/prev_battery_data";
     const char* kPrevBattEfs = "/efs/FactoryApp/prev_batt_data";
@@ -63,6 +67,7 @@ class BatteryData {
     const char* kHwParamBattQrEfs = "/efs/FactoryApp/HwParamBattQR";
 
     int oldCapacityMax = -1;
+    int oldRepcap1st = -1;
     int oldErrWthm = -1;
 
     int64_t kAgingMaxElapsed = 7200;     // (2h): longer gaps (suspend) are discarded
