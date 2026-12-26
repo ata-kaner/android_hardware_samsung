@@ -62,7 +62,7 @@ void private_healthd_board_init() {
     batteryData.RestoreBattType();
     batteryData.RestoreRtcStatus();
     shortDetection.RestoreCisdData();
-    batteryData.UpdateCapacityMax();
+    batteryData.RestoreCapacityMax();
     batteryData.RestoreErrWthm();
     batteryData.InitCableCount();
 }
@@ -70,6 +70,7 @@ void private_healthd_board_init() {
 int private_healthd_board_battery_update(HealthInfo* health_info) {
     shortDetection.UpdateCableCount(*health_info);
     shortDetection.UpdateCisdData();
+    batteryData.UpdateCapacityMax();
     batteryData.UpdatePrevBattData();
     batteryData.UpdateAgingHistory(*health_info);
     batteryData.UpdateErrWthm();

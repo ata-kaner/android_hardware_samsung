@@ -19,6 +19,7 @@ class BatteryData {
     void UpdateAgingHistory(const ::aidl::android::hardware::health::HealthInfo& health_info);
     void FlushAgingHistory(int64_t now);
     void RestoreRtcStatus();
+    void RestoreCapacityMax();
     void UpdateCapacityMax();
     void RestoreBattType();
 

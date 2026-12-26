@@ -234,6 +234,21 @@ void BatteryData::RestoreBattType() {
     WriteSysfs(batt_type_sysfs, qr);
 }
 
+void BatteryData::RestoreCapacityMax() {
+    if (access(kCapacityMaxSysfs, W_OK) != 0) {
+        return;
+    }
+    std::string content;
+    int value = 0;
+    if (ReadFileToString(kCapacityMaxEfs, &content) && ParseInt(Trim(content), &value) &&
+        value > 0) {
+        oldCapacityMax = value;
+        WriteSysfs(kCapacityMaxSysfs, std::to_string(value) + "\n");
+    } else {
+        oldCapacityMax = 1000;
+    }
+}
+
 void BatteryData::UpdateCapacityMax() {
     std::string content;
     if (oldCapacityMax < 0) {
