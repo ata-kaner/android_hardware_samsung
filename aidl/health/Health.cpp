@@ -65,6 +65,7 @@ void private_healthd_board_init() {
     batteryData.RestoreCapacityMax();
     batteryData.RestoreRepcap1st();
     batteryData.RestoreFullCapacity();
+    batteryData.RestoreBatteryCycle();
     batteryData.RestorePrevBattData();
     batteryData.RestoreErrWthm();
     batteryData.InitCableCount();

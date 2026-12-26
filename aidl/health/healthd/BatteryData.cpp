@@ -333,6 +333,18 @@ void BatteryData::RestoreFullCapacity() {
     }
 }
 
+void BatteryData::RestoreBatteryCycle() {
+    if (access(kBatteryCycleSysfs, W_OK) != 0) {
+        return;
+    }
+    std::string content;
+    int value = 0;
+    if (ReadFileToString(kDischargeLevelEfs, &content) && ParseInt(Trim(content), &value) &&
+        value > 0) {
+        WriteSysfs(kBatteryCycleSysfs, std::to_string(value / 100) + "\n");
+    }
+}
+
 void BatteryData::RestoreErrWthm() {
     if (access(kErrWthmSysfs, F_OK) != 0) {
         return;
