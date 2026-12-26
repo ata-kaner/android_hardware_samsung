@@ -205,11 +205,12 @@ void BatteryData::RestoreRtcStatus() {
     int chg = 0;
     if (sscanf(prev.c_str(), "%d, %d, %d, %d", &volt, &temp, &jig, &chg) != 4) {
         LOG(ERROR) << "Broken " << kPrevBattEfs;
+        return;
     }
     LOG(INFO) << "rtc_status (volt:" << volt << ", temp:" << temp << ", jig:" << jig
               << ", chg:" << chg << ")";
 
-    if (volt < 3700 || temp < 200 /* || temp > 300 */ || jig != 0) {
+    if (volt < 3700 || temp < 200 || temp > 300 || jig != 0) {
         return;
     }
 
