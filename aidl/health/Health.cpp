@@ -80,6 +80,7 @@ void private_healthd_board_init() {
     batteryData.RestoreAfterManufactured();
     batteryData.RestorePrevBattData();
     batteryData.RestoreErrWthm();
+    batteryData.RestoreUsbHwParam();
     batteryData.InitCableCount();
 }
 
@@ -95,6 +96,7 @@ int private_healthd_board_battery_update(HealthInfo* health_info) {
     batteryData.UpdatePrevBattData();
     batteryData.UpdateAgingHistory(*health_info);
     batteryData.UpdateErrWthm();
+    batteryData.UpdateUsbHwParam();
     return 0;
 }
 

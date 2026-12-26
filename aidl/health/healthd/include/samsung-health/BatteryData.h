@@ -34,6 +34,8 @@ class BatteryData {
 
     void RestoreErrWthm();
     void UpdateErrWthm();
+    void RestoreUsbHwParam();
+    void UpdateUsbHwParam();
     void InitCableCount();
 
     int GetChargingPolicy();
@@ -66,6 +68,8 @@ class BatteryData {
 
     const char* kErrWthmSysfs = "/sys/class/power_supply/battery/err_wthm";
     const char* kErrWthmEfs = "/efs/Battery/err_wthm";
+    const char* kUsbHwParamSysfs = "/sys/class/usb_notify/usb_control/usb_hw_param";
+    const char* kUsbHwParamEfs = "/efs/usb_hw_param/usb_hw_param.log";
     const char* kCableCountEfs = "/efs/FactoryApp/batt_cable_count";
 
     const char* kStateOfHealthSysfs = "/sys/class/power_supply/battery/state_of_health";
