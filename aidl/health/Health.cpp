@@ -36,6 +36,7 @@
 #include <samsung-health/SafetyMonitor.h>
 #include <samsung-health/SelfDischarge.h>
 #include <samsung-health/ShortDetection.h>
+#include <samsung-health/WirelessChargerAuth.h>
 #endif
 
 using aidl::android::hardware::health::BatteryChargingPolicy;
@@ -50,6 +51,7 @@ static hardware::samsung::health::ChargerLights chargerLights;
 static hardware::samsung::health::SafetyMonitor safetyMonitor;
 static hardware::samsung::health::SelfDischarge selfDischarge;
 static hardware::samsung::health::ShortDetection shortDetection;
+static hardware::samsung::health::WirelessChargerAuth wirelessChargerAuth;
 static bool gChargerMode = false;
 #endif
 
@@ -85,6 +87,7 @@ int private_healthd_board_battery_update(HealthInfo* health_info) {
     batteryData.UpdateSecPowerSupply(health_info);
     batteryData.UpdateSecHealthStatus(health_info);
     batteryData.UpdateBatteryProtection(health_info);
+    wirelessChargerAuth.Update(*health_info);
     shortDetection.UpdateCableCount(*health_info);
     shortDetection.UpdateCisdData();
     batteryData.UpdateCapacityMax();
