@@ -24,9 +24,12 @@ public final class BiometricsConfig {
             "/sys/class/lcd/panel/device/backlight/panel/brightness";
     private static final String SEC_MAX_BRIGHTNESS_PATH =
             "/sys/class/lcd/panel/device/backlight/panel/max_brightness";
+    private static final String SURFACE_NAME_AUTO = "auto";
+    private static final String EXYNOS_SURFACE_OVERRIDE_NAME = "UdfpsControllerOverlay";
 
     public final String backlightSysfsPath;
     public final String maxBacklightSysfsPath;
+    public final String lightSourceSurfaceName;
 
     public final float maxDimAlpha;
     public final float defaultUdfpsBrightness;
@@ -61,6 +64,7 @@ public final class BiometricsConfig {
     public BiometricsConfig(
             String backlightSysfsPath,
             String maxBacklightSysfsPath,
+            String lightSourceSurfaceName,
             float maxDimAlpha,
             float defaultUdfpsBrightness,
             float defaultOpticalNits,
@@ -88,6 +92,7 @@ public final class BiometricsConfig {
             long fodScreenOffSettleMs) {
         this.backlightSysfsPath = backlightSysfsPath;
         this.maxBacklightSysfsPath = maxBacklightSysfsPath;
+        this.lightSourceSurfaceName = lightSourceSurfaceName;
         this.maxDimAlpha = maxDimAlpha;
         this.defaultUdfpsBrightness = defaultUdfpsBrightness;
         this.defaultOpticalNits = defaultOpticalNits;
@@ -128,10 +133,15 @@ public final class BiometricsConfig {
         if (maxBlPath.isEmpty()) {
             maxBlPath = isQcom ? QCOM_MAX_BRIGHTNESS_PATH : SEC_MAX_BRIGHTNESS_PATH;
         }
+        String lightSurfaceName = res.getString(R.string.config_lightSourceSurfaceName).trim();
+        if (SURFACE_NAME_AUTO.equals(lightSurfaceName)) {
+            lightSurfaceName = isQcom ? "" : EXYNOS_SURFACE_OVERRIDE_NAME;
+        }
 
         return new BiometricsConfig(
                 blPath,
                 maxBlPath,
+                lightSurfaceName,
                 res.getFloat(R.dimen.config_opticalMaxDimAlpha),
                 res.getFloat(R.dimen.config_opticalDefaultUdfpsBrightness),
                 res.getFloat(R.dimen.config_opticalDefaultTargetNits),
@@ -164,6 +174,7 @@ public final class BiometricsConfig {
         return new BiometricsConfig(
                 QCOM_BRIGHTNESS_PATH,
                 QCOM_MAX_BRIGHTNESS_PATH,
+                "",
                 0.93f,
                 319.0f,
                 525.0f,

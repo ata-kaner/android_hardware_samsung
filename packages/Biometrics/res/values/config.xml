@@ -16,6 +16,16 @@
     -->
     <string name="config_maxBacklightSysfsPath" translatable="false"></string>
 
+    <!--
+         Optional SurfaceView override name for LightSourceView's BLAST layer.
+         - "auto": no override on qcom (keeps "Dim Layer for UDFPS" in HWC device composition so
+           SDM keeps CONNECTOR_SET_FINGERPRINT_MASK=1), "UdfpsControllerOverlay" on non-qcom
+           (matches SurfaceFlinger's UDFPS_TOUCHED_LAYER_NAME for Exynos HWC).
+         - "": explicitly disable override (layer name stays SurfaceView[FP LightSource](BLAST)).
+         - any other non-empty string: explicit SurfaceView.setOverrideName() value.
+    -->
+    <string name="config_lightSourceSurfaceName" translatable="false">auto</string>
+
     <!-- Optical dimming / luminance defaults -->
     <item name="config_opticalMaxDimAlpha" format="float" type="dimen">0.93</item>
     <item name="config_opticalDefaultUdfpsBrightness" format="float" type="dimen">319.0</item>

@@ -32,10 +32,6 @@ import org.lineageos.biometricservice.sensor.FingerprintSensorInfo;
 public class LightSourceView extends SurfaceView implements SurfaceHolder.Callback {
     private static final String TAG = "SB_LightSourceView";
 
-    // Matches SurfaceFlinger's UDFPS_TOUCHED_LAYER_NAME (" SurfaceView[UdfpsControllerOverlay](BLAST)")
-    // while allowing the host window title to remain "FP LightSource".
-    private static final String SURFACE_OVERRIDE_NAME = "UdfpsControllerOverlay";
-
     private final SurfaceHolder mHolder;
     private final Paint mPaint;
     private final SurfaceControl.Transaction mSurfaceTransaction;
@@ -75,11 +71,23 @@ public class LightSourceView extends SurfaceView implements SurfaceHolder.Callba
     }
 
     private void init() {
-        setOverrideName(SURFACE_OVERRIDE_NAME);
         mHolder.addCallback(this);
         mHolder.setFormat(PixelFormat.TRANSPARENT);
         setZOrderOnTop(true);
         setVisibility(INVISIBLE);
+    }
+
+    /**
+     * Optionally overrides the SurfaceView's BLAST layer name (used on platforms whose HWC
+     * matches {@code SurfaceView[UdfpsControllerOverlay](BLAST)}). Pass null or empty to use
+     * the host window title ({@code "FP LightSource"}).
+     */
+    public void setSurfaceOverrideName(String overrideName) {
+        if (overrideName != null && !overrideName.isEmpty()) {
+            setOverrideName(overrideName);
+        } else {
+            setOverrideName(null);
+        }
     }
 
     // ---- Visibility & configuration ----

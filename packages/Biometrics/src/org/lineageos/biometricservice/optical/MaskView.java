@@ -37,10 +37,10 @@ public final class MaskView implements DisplayBrightnessMonitor.OnBrightnessList
     // SurfaceFlinger (libudfps_extension.samsung) matches:
     //   - "Dim Layer for UDFPS" (UDFPS_DIM_LAYER_NAME) -> getUdfpsDimZOrder()
     //   - " SurfaceView[UdfpsControllerOverlay](BLAST)" (UDFPS_TOUCHED_LAYER_NAME) ->
-    //     getUdfpsZOrder(z, true) and device-composition hint in Output.cpp.
-    // The circle window uses its own title ("FP LightSource") so it does not collide with
-    // SystemUI's "UdfpsControllerOverlay" window, while LightSourceView sets its SurfaceView
-    // override name to "UdfpsControllerOverlay" so its BLAST layer still matches SurfaceFlinger.
+    //     getUdfpsZOrder(z, true) and forces client composition on the layer below it in Output.cpp.
+    // The circle window always uses "FP LightSource" to avoid colliding with SystemUI's window
+    // title; LightSourceView optionally overrides its BLAST layer name per config (disabled on
+    // qcom so "Dim Layer for UDFPS" stays in HWC device composition, enabled on Exynos).
     private static final String DIM_WINDOW_TITLE = "Dim Layer for UDFPS";
     private static final String CIRCLE_WINDOW_TITLE = "FP LightSource";
 
@@ -256,8 +256,11 @@ public final class MaskView implements DisplayBrightnessMonitor.OnBrightnessList
             mCircleRoot.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
             mCircleRoot.setForceDarkAllowed(false);
 
-            if (mSensorInfo != null && mLightSourceView != null) {
-                mLightSourceView.setSensorInfo(mSensorInfo);
+            if (mLightSourceView != null) {
+                mLightSourceView.setSurfaceOverrideName(mConfig.lightSourceSurfaceName);
+                if (mSensorInfo != null) {
+                    mLightSourceView.setSensorInfo(mSensorInfo);
+                }
             }
         }
     }
