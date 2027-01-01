@@ -135,28 +135,50 @@ public class DisplaySolution {
         return lut;
     }
 
+    private static final long STABLE_DISPLAY_ID_FLAG = 1L << 62;
+
     private static float[][] loadDisplayConfigLut(Context context, String maxBacklightSysfsPath) {
         DisplayManager dm = context.getSystemService(DisplayManager.class);
         Display display = dm != null ? dm.getDisplay(Display.DEFAULT_DISPLAY) : null;
-        if (display == null || !(display.getAddress() instanceof DisplayAddress.Physical)) {
+        DisplayAddress address = display != null ? display.getAddress() : null;
+        if (address == null) {
+            Log.w(TAG, "Default display or DisplayAddress is null; cannot load displayconfig LUT");
+            return null;
+        }
+
+        long physicalDisplayId = address.getPhysicalDisplayId();
+        int port = address.getPort();
+        if (physicalDisplayId == DisplayAddress.INVALID_DISPLAY_ID
+                && port == DisplayAddress.INVALID_PORT) {
+            Log.w(TAG, "Non-physical display address (" + address + "); skipping displayconfig");
             return null;
         }
 
         int maxBacklight = DisplayBrightnessMonitor.readIntFromFile(maxBacklightSysfsPath);
         if (maxBacklight <= 0) {
+            Log.w(TAG, "Failed to read max backlight from " + maxBacklightSysfsPath
+                    + "; cannot scale displayconfig LUT");
             return null;
         }
 
-        DisplayAddress.Physical address = (DisplayAddress.Physical) display.getAddress();
-        String[] suffixes = {
-                String.format(Locale.ROOT, "id_%d", address.getPhysicalDisplayId()),
-                String.format(Locale.ROOT, "port_%d", address.getPort()),
-        };
+        List<String> fileNames = new ArrayList<>();
+        if (physicalDisplayId != DisplayAddress.INVALID_DISPLAY_ID) {
+            fileNames.add(String.format(Locale.ROOT, "display_id_%d.xml", physicalDisplayId));
+            long withoutStableFlag = physicalDisplayId & ~STABLE_DISPLAY_ID_FLAG;
+            if (withoutStableFlag != physicalDisplayId) {
+                fileNames.add(String.format(Locale.ROOT, "display_%d.xml", withoutStableFlag));
+            }
+        }
+        if (port != DisplayAddress.INVALID_PORT) {
+            fileNames.add(String.format(Locale.ROOT, "display_port_%d.xml", port));
+        }
+        fileNames.add("default.xml");
+
         File[] dirs = {Environment.getProductDirectory(), Environment.getVendorDirectory()};
 
         for (File dir : dirs) {
-            for (String suffix : suffixes) {
-                File file = new File(dir, "etc/displayconfig/display_" + suffix + ".xml");
+            for (String fileName : fileNames) {
+                File file = new File(dir, "etc/displayconfig/" + fileName);
                 if (!file.exists()) {
                     continue;
                 }
@@ -167,6 +189,7 @@ public class DisplaySolution {
                 }
             }
         }
+        Log.w(TAG, "No matching displayconfig XML with screenBrightnessMap found for " + address);
         return null;
     }
 
