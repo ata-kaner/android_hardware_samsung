@@ -107,6 +107,7 @@ public final class OpticalUdfpsController implements UdfpsModeController {
     @Override
     public void onDisconnected() {
         mFod.onDisconnected();
+        mOptical.onHalDisconnected();
     }
 
     @Override

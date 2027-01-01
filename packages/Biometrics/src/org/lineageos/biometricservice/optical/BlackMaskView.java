@@ -67,18 +67,22 @@ public final class BlackMaskView implements DisplayBrightnessMonitor.OnBrightnes
 
     // ---- Visibility ----
 
-    public void show() {
-        if (!mShowing.compareAndSet(false, true)) {
-            Log.d(TAG, "show: already showing");
-            return;
+    private void runOnMain(Runnable action) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            action.run();
+        } else {
+            mMain.post(action);
         }
+    }
 
-        mInitialBrightness = mBrightnessMonitor.getCurrentBrightness();
-        mElapsedTimeoutMs = mConfig.blackMaskInitialTimeoutMs;
-
-        mMain.post(() -> {
-            if (!mShowing.get())
+    public void show() {
+        runOnMain(() -> {
+            if (!mShowing.compareAndSet(false, true)) {
+                Log.d(TAG, "show: already showing");
                 return;
+            }
+            mInitialBrightness = mBrightnessMonitor.getCurrentBrightness();
+            mElapsedTimeoutMs = mConfig.blackMaskInitialTimeoutMs;
             ensureView();
             try {
                 mSurfaceView.setBlackMode(true);
@@ -95,9 +99,9 @@ public final class BlackMaskView implements DisplayBrightnessMonitor.OnBrightnes
     }
 
     public void hide() {
-        if (!mShowing.compareAndSet(true, false))
-            return;
-        mMain.post(() -> {
+        runOnMain(() -> {
+            if (!mShowing.compareAndSet(true, false))
+                return;
             mMain.removeCallbacks(mTimeoutRunnable);
             mBrightnessMonitor.unregisterListener(this);
             if (mSurfaceView != null) {
