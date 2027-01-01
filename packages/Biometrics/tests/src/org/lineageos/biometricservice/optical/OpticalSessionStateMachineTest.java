@@ -219,6 +219,24 @@ public class OpticalSessionStateMachineTest {
     }
 
     @Test
+    public void aodWithDisplayStateOnAndNonInteractiveTurnsOffHbm() {
+        mEnv.screenOn = true;
+        mEnv.interactive = true;
+        mEnv.keyguardLocked = true;
+
+        mSm.onBiometricStateChanged(OpticalSessionStateMachine.BIO_STATE_KEYGUARD_AUTH);
+        mSm.onTimerFired(TimerId.KEYGUARD_DEBOUNCE);
+        assertEquals(SessionState.HBM_ACTIVE, mSm.getState());
+        assertTrue(mSm.isMaskShowing());
+
+        // AOSP DozeService keeps Display.STATE_ON while interactive becomes false on AoD.
+        mEnv.interactive = false;
+        mSm.onDisplayStateChanged(FodModePolicy.DISPLAY_STATE_ON);
+        assertEquals(SessionState.SCREEN_OFF_ARMED, mSm.getState());
+        assertFalse(mSm.isMaskShowing());
+    }
+
+    @Test
     public void halDisconnectDuringIlluminationCancelsTouchCleanly() {
         mEnv.screenOn = true;
         mEnv.interactive = true;

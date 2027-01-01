@@ -389,9 +389,9 @@ public final class OpticalSessionStateMachine {
             } else if (isTouchActive()) {
                 showMaskIfNeeded();
             }
-        } else if (displayState == FodModePolicy.DISPLAY_STATE_OFF
-                || displayState == FodModePolicy.DISPLAY_STATE_DOZE
-                || displayState == FodModePolicy.DISPLAY_STATE_DOZE_SUSPEND) {
+        } else if (!mEnv.isScreenOnAndInteractive()) {
+            // Covers STATE_OFF, STATE_DOZE, STATE_DOZE_SUSPEND, and AOSP DozeService keeping
+            // Display.STATE_ON while non-interactive on AoD.
             if (!isTouchActive()) {
                 mTimers.cancel(TimerId.KEYGUARD_DEBOUNCE);
                 clearScreenOffHbmLimit();
