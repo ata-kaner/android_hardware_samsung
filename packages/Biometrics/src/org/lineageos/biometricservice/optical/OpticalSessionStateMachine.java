@@ -26,6 +26,7 @@ public final class OpticalSessionStateMachine {
         KEYGUARD_DEBOUNCING,
         HBM_ACTIVE,
         SCREEN_OFF_ARMED,
+        SCREEN_OFF_HBM_HOLD,
         AWAITING_HBM,
         ILLUMINATING,
         CAPTURE_COMPLETE
@@ -188,7 +189,7 @@ public final class OpticalSessionStateMachine {
         mTimers.cancel(TimerId.KEYGUARD_DEBOUNCE);
 
         if (!interactive) {
-            if (!isTouchActive()) {
+            if (!isTouchActive() && mState != SessionState.SCREEN_OFF_HBM_HOLD) {
                 hideMaskWithVerify(true);
                 transitionTo(SessionState.SCREEN_OFF_ARMED);
             }
@@ -203,14 +204,20 @@ public final class OpticalSessionStateMachine {
             if (mState == SessionState.IDLE) {
                 transitionTo(SessionState.KEYGUARD_DEBOUNCING);
                 mTimers.schedule(TimerId.KEYGUARD_DEBOUNCE, mTimings.keyguardDebounceMs);
-            } else if (mState == SessionState.SCREEN_OFF_ARMED) {
+            } else if (mState == SessionState.SCREEN_OFF_ARMED
+                    || mState == SessionState.SCREEN_OFF_HBM_HOLD) {
+                clearScreenOffHbmLimit();
+                mActions.releaseWakeLockNow();
                 showMaskIfNeeded();
                 transitionTo(SessionState.HBM_ACTIVE);
             }
         } else {
             if (mState == SessionState.IDLE
                     || mState == SessionState.KEYGUARD_DEBOUNCING
-                    || mState == SessionState.SCREEN_OFF_ARMED) {
+                    || mState == SessionState.SCREEN_OFF_ARMED
+                    || mState == SessionState.SCREEN_OFF_HBM_HOLD) {
+                clearScreenOffHbmLimit();
+                mActions.releaseWakeLockNow();
                 showMaskIfNeeded();
                 transitionTo(SessionState.HBM_ACTIVE);
             }
@@ -316,14 +323,18 @@ public final class OpticalSessionStateMachine {
             clearScreenOffHbmLimit();
             hideMaskWithVerify(true);
             transitionTo(SessionState.IDLE);
+            mTimers.schedule(TimerId.WAKELOCK_RELEASE, mTimings.wakeLockReleaseDebounceMs);
         } else if (mScreenOffHbmActive) {
-            clearScreenOffHbmLimit();
-            hideMaskWithVerify(true);
-            transitionTo(SessionState.SCREEN_OFF_ARMED);
+            // Match Samsung OpticalController: keep HBM active on AoD across failed scans /
+            // retries until the 10 s screen-off HBM timeout, display OFF/DOZE_SUSPEND, or
+            // session completion. Only the illumination circle is turned off on finger-up.
+            transitionTo(SessionState.SCREEN_OFF_HBM_HOLD);
         } else if (isTouchActive()) {
             transitionTo(SessionState.HBM_ACTIVE);
+            mTimers.schedule(TimerId.WAKELOCK_RELEASE, mTimings.wakeLockReleaseDebounceMs);
+        } else {
+            mTimers.schedule(TimerId.WAKELOCK_RELEASE, mTimings.wakeLockReleaseDebounceMs);
         }
-        mTimers.schedule(TimerId.WAKELOCK_RELEASE, mTimings.wakeLockReleaseDebounceMs);
     }
 
     public void onHbmChanged(boolean enabled) {
@@ -382,22 +393,40 @@ public final class OpticalSessionStateMachine {
             return;
 
         if (displayState == FodModePolicy.DISPLAY_STATE_ON && mEnv.isScreenOnAndInteractive()) {
+            boolean wasScreenOffHold = mScreenOffHbmActive;
             clearScreenOffHbmLimit();
-            if (mState == SessionState.SCREEN_OFF_ARMED) {
+            if (wasScreenOffHold) {
+                mActions.releaseWakeLockNow();
+            }
+            if (mState == SessionState.SCREEN_OFF_ARMED
+                    || mState == SessionState.SCREEN_OFF_HBM_HOLD) {
                 showMaskIfNeeded();
                 transitionTo(SessionState.HBM_ACTIVE);
             } else if (isTouchActive()) {
                 showMaskIfNeeded();
             }
         } else if (!mEnv.isScreenOnAndInteractive()) {
+            if (isTouchActive()) {
+                return;
+            }
+            if (mState == SessionState.SCREEN_OFF_HBM_HOLD) {
+                // Keep HBM held during non-interactive STATE_ON / STATE_DOZE AoD pulses;
+                // tear it down when the panel fully turns off or enters DOZE_SUSPEND.
+                if (displayState == FodModePolicy.DISPLAY_STATE_OFF
+                        || displayState == FodModePolicy.DISPLAY_STATE_DOZE_SUSPEND) {
+                    clearScreenOffHbmLimit();
+                    hideMaskWithVerify(true);
+                    mActions.releaseWakeLockNow();
+                    transitionTo(SessionState.SCREEN_OFF_ARMED);
+                }
+                return;
+            }
             // Covers STATE_OFF, STATE_DOZE, STATE_DOZE_SUSPEND, and AOSP DozeService keeping
             // Display.STATE_ON while non-interactive on AoD.
-            if (!isTouchActive()) {
-                mTimers.cancel(TimerId.KEYGUARD_DEBOUNCE);
-                clearScreenOffHbmLimit();
-                hideMaskWithVerify(true);
-                transitionTo(SessionState.SCREEN_OFF_ARMED);
-            }
+            mTimers.cancel(TimerId.KEYGUARD_DEBOUNCE);
+            clearScreenOffHbmLimit();
+            hideMaskWithVerify(true);
+            transitionTo(SessionState.SCREEN_OFF_ARMED);
         }
     }
 

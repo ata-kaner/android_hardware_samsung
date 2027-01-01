@@ -237,6 +237,48 @@ public class OpticalSessionStateMachineTest {
     }
 
     @Test
+    public void aodFailedScanKeepsHbmOnUntilTimeoutOrDozeSuspend() {
+        mEnv.screenOn = true;
+        mEnv.interactive = false;
+
+        mSm.onBiometricStateChanged(OpticalSessionStateMachine.BIO_STATE_KEYGUARD_AUTH);
+        assertEquals(SessionState.SCREEN_OFF_ARMED, mSm.getState());
+
+        // First touch on AoD turns HBM on and illuminates circle.
+        mSm.onFingerDown();
+        mSm.onHbmChanged(true);
+        assertEquals(SessionState.ILLUMINATING, mSm.getState());
+        assertTrue(mSm.isMaskShowing());
+        assertTrue(mSm.isCircleShowing());
+
+        // Scan fails and finger lifts -> circle turns off, HBM stays ON in SCREEN_OFF_HBM_HOLD.
+        mSm.onAuthenticationFailed();
+        mSm.onFingerUp();
+        assertEquals(SessionState.SCREEN_OFF_HBM_HOLD, mSm.getState());
+        assertFalse(mSm.isCircleShowing());
+        assertTrue(mSm.isMaskShowing());
+        assertEquals(Long.valueOf(10_000L), mTimers.scheduled.get(TimerId.SCREEN_OFF_HBM_TIMEOUT));
+
+        // Non-interactive STATE_ON / STATE_DOZE display callbacks keep HBM held.
+        mSm.onDisplayStateChanged(FodModePolicy.DISPLAY_STATE_ON);
+        assertEquals(SessionState.SCREEN_OFF_HBM_HOLD, mSm.getState());
+        assertTrue(mSm.isMaskShowing());
+
+        // Immediate retry on AoD illuminates directly without waiting for HBM.
+        mSm.onFingerDown();
+        assertEquals(SessionState.ILLUMINATING, mSm.getState());
+        assertTrue(mSm.isCircleShowing());
+        mSm.onFingerUp();
+        assertEquals(SessionState.SCREEN_OFF_HBM_HOLD, mSm.getState());
+
+        // Dropping to DOZE_SUSPEND tears down HBM cleanly.
+        mEnv.screenOn = false;
+        mSm.onDisplayStateChanged(FodModePolicy.DISPLAY_STATE_DOZE_SUSPEND);
+        assertEquals(SessionState.SCREEN_OFF_ARMED, mSm.getState());
+        assertFalse(mSm.isMaskShowing());
+    }
+
+    @Test
     public void halDisconnectDuringIlluminationCancelsTouchCleanly() {
         mEnv.screenOn = true;
         mEnv.interactive = true;
