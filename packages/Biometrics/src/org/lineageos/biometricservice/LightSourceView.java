@@ -31,6 +31,10 @@ import android.view.SurfaceView;
 public class LightSourceView extends SurfaceView implements SurfaceHolder.Callback {
     private static final String TAG = "SB_LightSourceView";
 
+    // Matches SurfaceFlinger's UDFPS_TOUCHED_LAYER_NAME (" SurfaceView[UdfpsControllerOverlay](BLAST)")
+    // while allowing the host window title to remain "FP LightSource".
+    private static final String SURFACE_OVERRIDE_NAME = "UdfpsControllerOverlay";
+
     private final SurfaceHolder mHolder;
     private final Paint mPaint;
     private final SurfaceControl.Transaction mSurfaceTransaction;
@@ -70,6 +74,7 @@ public class LightSourceView extends SurfaceView implements SurfaceHolder.Callba
     }
 
     private void init() {
+        setOverrideName(SURFACE_OVERRIDE_NAME);
         mHolder.addCallback(this);
         mHolder.setFormat(PixelFormat.TRANSPARENT);
         setZOrderOnTop(true);

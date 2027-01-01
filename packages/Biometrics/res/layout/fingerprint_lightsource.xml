@@ -10,8 +10,10 @@
 
     <!--
          Optical UDFPS illumination circle hosted in its own "FP LightSource" window above
-         "Dim Layer for UDFPS". Starts INVISIBLE; LightSourceView.show()/hide() manages
-         visibility and canvas clearing.
+         "Dim Layer for UDFPS". LightSourceView overrides its SurfaceView name to
+         "UdfpsControllerOverlay" so its BLAST layer matches SurfaceFlinger's
+         UDFPS_TOUCHED_LAYER_NAME without colliding with SystemUI's window title.
+         Starts INVISIBLE; LightSourceView.show()/hide() manages visibility and canvas clearing.
     -->
     <org.lineageos.biometricservice.LightSourceView
         android:id="@+id/fingerprint_lightsource_surfaceview"

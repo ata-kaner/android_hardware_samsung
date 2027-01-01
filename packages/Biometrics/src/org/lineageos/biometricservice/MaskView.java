@@ -29,12 +29,15 @@ import android.widget.FrameLayout;
 public final class MaskView implements DisplayBrightnessMonitor.OnBrightnessListener {
     private static final String TAG = "SB_MaskView";
 
-    // SurfaceFlinger (libudfps_extension.samsung) tags "Dim Layer for UDFPS" with
-    // dim_layer_zorder (0x20000000u), which SDM maps to CONNECTOR_SET_FINGERPRINT_MASK=1.
-    // The illumination circle uses its own title ("FP LightSource") above the dim layer so it
-    // does not collide with SystemUI's "UdfpsControllerOverlay".
+    // SurfaceFlinger (libudfps_extension.samsung) matches:
+    //   - "Dim Layer for UDFPS" (UDFPS_DIM_LAYER_NAME) -> getUdfpsDimZOrder()
+    //   - " SurfaceView[UdfpsControllerOverlay](BLAST)" (UDFPS_TOUCHED_LAYER_NAME) ->
+    //     getUdfpsZOrder(z, true) and device-composition hint in Output.cpp.
+    // The circle window uses its own title ("FP LightSource") so it does not collide with
+    // SystemUI's "UdfpsControllerOverlay" window, while LightSourceView sets its SurfaceView
+    // override name to "UdfpsControllerOverlay" so its BLAST layer still matches SurfaceFlinger.
     private static final String DIM_WINDOW_TITLE = "Dim Layer for UDFPS";
-    private static final String CIRCLE_WINDOW_TITLE = "UdfpsControllerOverlay";
+    private static final String CIRCLE_WINDOW_TITLE = "FP LightSource";
     private static final String RR_LOCK_WINDOW_TITLE = "FP RefreshRateLock";
 
     private static final int DEFAULT_BRIGHTNESS = 127;
