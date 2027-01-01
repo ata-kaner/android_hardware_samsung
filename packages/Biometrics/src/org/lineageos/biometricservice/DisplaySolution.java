@@ -238,7 +238,15 @@ public class DisplaySolution {
      * #DEFAULT_UDFPS_BRIGHTNESS}.
      */
     public float getUdfpsBrightness() {
-        int targetNits = SehFingerprintClient.getTargetNits();
+        return getUdfpsBrightness(SehFingerprintClient.getTargetNits());
+    }
+
+    /**
+     * Resolves the target optical UDFPS backlight level for an explicit {@code targetNits} value
+     * (from {@link SehFingerprintClient#getSensorTargetNits()}), falling back to {@link
+     * #DEFAULT_OPTICAL_NITS} / {@link #DEFAULT_UDFPS_BRIGHTNESS}.
+     */
+    public float getUdfpsBrightness(int targetNits) {
         if (targetNits > 0) {
             float bl = getFingerPrintBacklightValue(targetNits);
             if (bl > 0.0f) {

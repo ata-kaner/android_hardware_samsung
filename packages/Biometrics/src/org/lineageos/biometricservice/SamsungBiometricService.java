@@ -7,6 +7,7 @@ package org.lineageos.biometricservice;
 
 import android.app.Service;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.Point;
 import android.hardware.display.DisplayManager;
 import android.hardware.fingerprint.FingerprintSensorProperties;
@@ -43,6 +44,8 @@ public class SamsungBiometricService
     private int mBioState;
     private boolean mSensorHandled;
     private boolean mDestroyed;
+    private Point mLastDisplaySize;
+    private float mLastXDpi;
 
     // ---- Service lifecycle ----
 
@@ -90,6 +93,23 @@ public class SamsungBiometricService
     @Override
     public IBinder onBind(Intent intent) {
         return null;
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (mDestroyed || !mSensorHandled || mFod == null)
+            return;
+        DisplayManager dm = getSystemService(DisplayManager.class);
+        Display display = dm != null ? dm.getDisplay(Display.DEFAULT_DISPLAY) : null;
+        Point screen = Utils.getNaturalDisplaySize(display);
+        float xdpi = Utils.getNaturalXDpi(display, getResources().getDisplayMetrics());
+        if (mLastDisplaySize != null && mLastDisplaySize.equals(screen)
+                && Math.abs(mLastXDpi - xdpi) < 0.01f) {
+            return;
+        }
+        Log.i(TAG, "Display geometry changed: " + screen.x + "x" + screen.y + " xdpi=" + xdpi);
+        syncHalDisplayAndSensorInfo();
     }
 
     // ---- BioStateListener callbacks (binder threads) ----
@@ -157,6 +177,7 @@ public class SamsungBiometricService
     public void onConnected() {
         if (mDestroyed)
             return;
+        syncHalDisplayAndSensorInfo();
         if (mFod != null) {
             mFod.onConnected();
         }
@@ -239,13 +260,18 @@ public class SamsungBiometricService
         Display display = dm != null ? dm.getDisplay(Display.DEFAULT_DISPLAY) : null;
         // Sensor geometry is in natural orientation, which the light source rotates from.
         Point screen = Utils.getNaturalDisplaySize(display);
-        float xdpi = getResources().getDisplayMetrics().xdpi;
-        mClient.updateDisplayInfo(screen.x, screen.y, xdpi);
+        float xdpi = Utils.getNaturalXDpi(display, getResources().getDisplayMetrics());
+        mLastDisplaySize = screen;
+        mLastXDpi = xdpi;
+
+        if (mClient.isConnected()) {
+            mClient.updateDisplayInfo(screen.x, screen.y, xdpi);
+        }
 
         if (type == FingerprintSensorProperties.TYPE_UDFPS_OPTICAL) {
-            FingerprintSensorInfo info = mClient.getSensorInfo();
+            FingerprintSensorInfo info = mClient.isConnected() ? mClient.getSensorInfo() : null;
             if (info == null || info.sensorRadius <= 0) {
-                Log.w(TAG, "Failed to get sensor info from HAL, using fallback");
+                Log.w(TAG, "Sensor info unavailable from HAL, using fallback until HAL connects");
                 info = FingerprintSensorInfo.createDefault(screen.x, screen.y, xdpi);
             }
             mOptical = new SamsungOpticalUdfpsService(this, mFod, info);
@@ -260,5 +286,32 @@ public class SamsungBiometricService
         mFod.start();
         // The state listener is registered right after this callback; replay anything we have.
         dispatchBioState();
+    }
+
+    /**
+     * Pushes natural display metrics to the HAL (which recomputes and writes {@code set_fod_rect})
+     * and refreshes optical sensor geometry, light-source mode, and target mask brightness.
+     * Invoked on every HAL connect/reconnect and whenever display size or DPI changes.
+     */
+    private void syncHalDisplayAndSensorInfo() {
+        if (mDestroyed || !mSensorHandled || mFod == null || !mClient.isConnected())
+            return;
+
+        DisplayManager dm = getSystemService(DisplayManager.class);
+        Display display = dm != null ? dm.getDisplay(Display.DEFAULT_DISPLAY) : null;
+        Point screen = Utils.getNaturalDisplaySize(display);
+        float xdpi = Utils.getNaturalXDpi(display, getResources().getDisplayMetrics());
+        mLastDisplaySize = screen;
+        mLastXDpi = xdpi;
+
+        mClient.updateDisplayInfo(screen.x, screen.y, xdpi);
+
+        if (mOptical != null) {
+            FingerprintSensorInfo info = mClient.getSensorInfo();
+            if (info != null && info.sensorRadius > 0) {
+                mOptical.updateSensorInfo(info);
+            }
+            mOptical.onHalConnected();
+        }
     }
 }

@@ -45,7 +45,6 @@ public class FodController implements SehFingerprintClient.Listener {
         default void onOpticalCaptureStarted() {}
         default void onOpticalCaptureFinished() {}
         default void onHbmChanged(boolean enabled) {}
-        default void onHalConnected() {}
     }
 
     private enum FodState { DISABLED, SCREEN_ON_FAST, AOD_STRICT, AOD_FAST }
@@ -63,7 +62,7 @@ public class FodController implements SehFingerprintClient.Listener {
     private int mBiometricState = BiometricStateListener.STATE_IDLE;
     private boolean mRunning;
 
-    private boolean mLastIconVisible = false;
+    private Boolean mLastIconVisible;
 
     private ContentObserver mUdfpsObserver;
     private FodListener mFodListener;
@@ -163,16 +162,20 @@ public class FodController implements SehFingerprintClient.Listener {
     public void onConnected() {
         if (!mRunning)
             return;
+        // Force re-sending icon visibility to the new HAL instance.
+        mLastIconVisible = null;
         sendFodState(mCurrentState);
         updateIconVisibility();
-        if (mFodListener != null) {
-            mFodListener.onHalConnected();
-        }
+    }
+
+    @Override
+    public void onDisconnected() {
+        mLastIconVisible = null;
     }
 
     public void onAuthenticationSucceeded() {
         Log.i(TAG, "onAuthenticationSucceeded: immediately hiding FoD icon");
-        if (mLastIconVisible) {
+        if (Boolean.TRUE.equals(mLastIconVisible)) {
             mLastIconVisible = false;
             mClient.setFodIconVisible(false);
         }
@@ -391,7 +394,7 @@ public class FodController implements SehFingerprintClient.Listener {
             return;
 
         boolean visible = computeDesiredIconVisible();
-        if (mLastIconVisible != visible) {
+        if (mLastIconVisible == null || mLastIconVisible != visible) {
             mLastIconVisible = visible;
             Log.i(TAG, "updateIconVisibility: " + visible);
             mClient.setFodIconVisible(visible);

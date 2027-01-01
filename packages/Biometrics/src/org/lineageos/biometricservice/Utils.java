@@ -6,6 +6,7 @@
 package org.lineageos.biometricservice;
 
 import android.graphics.Point;
+import android.util.DisplayMetrics;
 import android.util.Slog;
 import android.view.Display;
 import android.view.Surface;
@@ -69,5 +70,21 @@ public class Utils {
             size.set(size.y, size.x);
         }
         return size;
+    }
+
+    /** Returns the physical xdpi along the display's natural width axis. */
+    public static float getNaturalXDpi(Display display, DisplayMetrics fallbackMetrics) {
+        if (display != null) {
+            DisplayMetrics dm = new DisplayMetrics();
+            display.getRealMetrics(dm);
+            int rotation = display.getRotation();
+            float dpi = (rotation == Surface.ROTATION_90 || rotation == Surface.ROTATION_270)
+                    ? dm.ydpi
+                    : dm.xdpi;
+            if (dpi > 0.0f) {
+                return dpi;
+            }
+        }
+        return fallbackMetrics != null ? fallbackMetrics.xdpi : 0.0f;
     }
 }

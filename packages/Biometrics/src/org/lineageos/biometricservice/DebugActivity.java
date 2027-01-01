@@ -65,7 +65,7 @@ public class DebugActivity
         mUseHwLightSource = mClient.isHwLightSourceSupported();
         mMaskView.setUseHwLightSource(mUseHwLightSource);
 
-        mUdfpsBrightness = mDisplaySolution.getUdfpsBrightness();
+        mUdfpsBrightness = mDisplaySolution.getUdfpsBrightness(mClient.getSensorTargetNits());
         mMaskView.setUdfpsBrightness(mUdfpsBrightness);
         mMaskView.setSensorInfo(resolveSensorInfo());
 
@@ -207,7 +207,7 @@ public class DebugActivity
         Display display = dm != null ? dm.getDisplay(Display.DEFAULT_DISPLAY) : null;
         // Sensor geometry is in natural orientation, which the light source rotates from.
         Point screen = Utils.getNaturalDisplaySize(display);
-        float xdpi = getResources().getDisplayMetrics().xdpi;
+        float xdpi = Utils.getNaturalXDpi(display, getResources().getDisplayMetrics());
         return FingerprintSensorInfo.createDefault(screen.x, screen.y, xdpi);
     }
 

@@ -104,7 +104,8 @@ public class SamsungOpticalUdfpsService
         mUseHwLightSource = mFod.getClient().isHwLightSourceSupported();
         mMaskView.setUseHwLightSource(mUseHwLightSource);
 
-        mUdfpsBrightness = mMaskView.getDisplaySolution().getUdfpsBrightness();
+        mUdfpsBrightness = mMaskView.getDisplaySolution().getUdfpsBrightness(
+                mFod.getClient().getSensorTargetNits());
         Log.i(TAG,
                 "UDFPS target brightness: " + mUdfpsBrightness
                         + " hwLightSource=" + mUseHwLightSource + " tablet=" + mIsTablet);
@@ -161,16 +162,30 @@ public class SamsungOpticalUdfpsService
         mHbmController.startSession();
     }
 
-    // ---- FodController.FodListener ----
+    // ---- HAL & sensor updates ----
 
-    @Override
+    public void updateSensorInfo(FingerprintSensorInfo sensorInfo) {
+        if (mDestroyed || sensorInfo == null)
+            return;
+        mMaskView.setSensorInfo(sensorInfo);
+    }
+
     public void onHalConnected() {
         if (mDestroyed)
             return;
         mUseHwLightSource = mFod.getClient().isHwLightSourceSupported();
         mMaskView.setUseHwLightSource(mUseHwLightSource);
+
+        mUdfpsBrightness = mMaskView.getDisplaySolution().getUdfpsBrightness(
+                mFod.getClient().getSensorTargetNits());
+        mMaskView.setUdfpsBrightness(mUdfpsBrightness);
         mFod.getClient().setMaskBrightness(Math.round(mUdfpsBrightness));
+        Log.i(TAG,
+                "Refreshed optical HAL config: brightness=" + mUdfpsBrightness
+                        + " hwLightSource=" + mUseHwLightSource);
     }
+
+    // ---- FodController.FodListener ----
 
     @Override
     public void onHbmChanged(boolean enabled) {
