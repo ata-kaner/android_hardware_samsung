@@ -37,13 +37,6 @@ public class FodController implements SehFingerprintClient.Listener {
 
     private static final String SETTING_SCREEN_OFF_UDFPS = "screen_off_udfps_enabled";
 
-    /**
-     * Broadcast action for manually triggering an AoD gesture during testing:
-     * {@code adb shell am broadcast -a org.lineageos.biometrics.action.FINGERPRINT_GESTURE}
-     */
-    public static final String ACTION_FINGERPRINT_GESTURE =
-            "org.lineageos.biometrics.action.FINGERPRINT_GESTURE";
-
     /** Unified listener for TSP FoD touch events, AoD transitions, and HBM updates. */
     public interface FodListener {
         void onFingerDown(int x, int y);
@@ -101,15 +94,6 @@ public class FodController implements SehFingerprintClient.Listener {
                     mHandler.removeCallbacks(mEvaluateRunnable);
                     mHandler.postDelayed(mEvaluateRunnable, SCREEN_OFF_SETTLE_MS);
                     break;
-            }
-        }
-    };
-
-    private final BroadcastReceiver mFpGestureReceiver = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            if (intent != null && ACTION_FINGERPRINT_GESTURE.equals(intent.getAction())) {
-                onFingerprintGesture();
             }
         }
     };
@@ -282,9 +266,6 @@ public class FodController implements SehFingerprintClient.Listener {
         screenFilter.addAction(Intent.ACTION_USER_PRESENT);
         mContext.registerReceiver(mScreenReceiver, screenFilter, Context.RECEIVER_NOT_EXPORTED);
 
-        mContext.registerReceiver(mFpGestureReceiver, new IntentFilter(ACTION_FINGERPRINT_GESTURE),
-                Context.RECEIVER_EXPORTED);
-
         mDisplayManager.registerDisplayListener(mDisplayListener, mHandler);
 
         if (mKeyguardManager != null) {
@@ -332,10 +313,6 @@ public class FodController implements SehFingerprintClient.Listener {
 
         try {
             mContext.unregisterReceiver(mScreenReceiver);
-        } catch (IllegalArgumentException ignored) {
-        }
-        try {
-            mContext.unregisterReceiver(mFpGestureReceiver);
         } catch (IllegalArgumentException ignored) {
         }
 

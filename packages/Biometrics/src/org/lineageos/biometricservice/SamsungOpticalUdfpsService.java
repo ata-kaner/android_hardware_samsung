@@ -5,17 +5,13 @@
 
 package org.lineageos.biometricservice;
 
-import android.app.ActivityManager;
 import android.app.KeyguardManager;
 import android.content.Context;
 import android.hardware.biometrics.BiometricFingerprintConstants;
 import android.hardware.biometrics.BiometricStateListener;
-import android.os.Binder;
 import android.os.Handler;
-import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
-import android.os.Process;
 import android.util.Log;
 import android.view.Display;
 
@@ -64,7 +60,6 @@ public class SamsungOpticalUdfpsService
     private final BlackMaskView mBlackMaskView;
     private final HbmController mHbmController;
     private final FodController mFod;
-    private final IBinder mForegroundToken = new Binder();
     private final KeyguardManager mKeyguardManager;
     private final PowerManager mPowerManager;
     private final PowerManager.WakeLock mWakeLock;
@@ -79,7 +74,6 @@ public class SamsungOpticalUdfpsService
     private volatile boolean mTouchDownDelivered;
     private volatile boolean mSessionStartedFromScreenOff;
     private boolean mTouchDownAwaitingHbm;
-    private boolean mForegroundSet;
     private boolean mDestroyed;
 
     private final Runnable mReleaseWakeLockRunnable = this::releaseWakeLockNow;
@@ -164,7 +158,6 @@ public class SamsungOpticalUdfpsService
             Log.d(TAG, "Skipping deferred keyguard HBM start: keyguard already unlocked");
             return;
         }
-        setProcessForeground(true);
         mHbmController.startSession();
     }
 
@@ -214,7 +207,6 @@ public class SamsungOpticalUdfpsService
         mFingerDown = true;
 
         acquireWakeLock(WAKELOCK_TIMEOUT_MS);
-        setProcessForeground(true);
 
         if (!mDisplayStateListener.isScreenOn() || mDisplayStateListener.isDoze()
                 || !mDisplayStateListener.isInteractive()) {
@@ -243,10 +235,8 @@ public class SamsungOpticalUdfpsService
 
         if (mBiometricState == BiometricStateListener.STATE_IDLE) {
             mHbmController.stopSession();
-            setProcessForeground(false);
         } else if (mHbmController.getState() == HbmController.State.DISPLAY_LIMIT) {
             mHbmController.onScreenOffFingerUp();
-            setProcessForeground(false);
         }
         scheduleReleaseWakeLock(WAKELOCK_RELEASE_DEBOUNCE_MS);
     }
@@ -276,7 +266,6 @@ public class SamsungOpticalUdfpsService
         if (!mFingerDown && mBiometricState != BiometricStateListener.STATE_IDLE) {
             mFingerDown = true;
             acquireWakeLock(WAKELOCK_TIMEOUT_MS);
-            setProcessForeground(true);
             mHbmController.onFingerDown();
             mHbmController.runWhenHbmReady(this::startCircleIllumination);
         }
@@ -297,7 +286,6 @@ public class SamsungOpticalUdfpsService
         }
         if (mBiometricState == BiometricStateListener.STATE_IDLE) {
             mHbmController.stopSession();
-            setProcessForeground(false);
         }
     }
 
@@ -332,7 +320,6 @@ public class SamsungOpticalUdfpsService
         mBlackMaskView.hide();
         if (mBiometricState == BiometricStateListener.STATE_IDLE) {
             mHbmController.stopSession();
-            setProcessForeground(false);
         }
     }
 
@@ -346,7 +333,6 @@ public class SamsungOpticalUdfpsService
         deliverTouchUpIfNeeded();
         mHbmController.stopSession();
         mBlackMaskView.hide();
-        setProcessForeground(false);
         releaseWakeLockNow();
     }
 
@@ -362,7 +348,6 @@ public class SamsungOpticalUdfpsService
         boolean fromScreenOff = mSessionStartedFromScreenOff || !mDisplayStateListener.isScreenOn()
                 || !mDisplayStateListener.isInteractive();
         mHbmController.stopSession();
-        setProcessForeground(false);
 
         if (fromScreenOff) {
             Log.i(TAG, "Authentication succeeded from Screen-Off/AOD; showing black mask");
@@ -420,7 +405,6 @@ public class SamsungOpticalUdfpsService
                 mMain.postDelayed(
                         mDeferredKeyguardStartRunnable, KEYGUARD_SESSION_START_DEBOUNCE_MS);
             } else {
-                setProcessForeground(true);
                 mHbmController.startSession();
             }
         } else {
@@ -432,7 +416,6 @@ public class SamsungOpticalUdfpsService
             stopCircleIllumination();
             deliverTouchUpIfNeeded();
             mHbmController.stopSession();
-            setProcessForeground(false);
             releaseWakeLockNow();
         }
     }
@@ -528,18 +511,5 @@ public class SamsungOpticalUdfpsService
         mDisplayStateListener.unregister();
         mBlackMaskView.hide();
         mHbmController.destroy();
-        setProcessForeground(false);
-    }
-
-    private void setProcessForeground(boolean foreground) {
-        if (mForegroundSet == foreground)
-            return;
-        mForegroundSet = foreground;
-        try {
-            ActivityManager.getService().setProcessImportant(
-                    mForegroundToken, Process.myPid(), foreground, TAG);
-        } catch (Exception e) {
-            Log.e(TAG, "setProcessForeground failed", e);
-        }
     }
 }

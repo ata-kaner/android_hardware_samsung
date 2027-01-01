@@ -7,22 +7,12 @@
     package="org.lineageos.biometricservice"
     android:sharedUserId="android.uid.system">
 
-    <uses-permission android:name="android.permission.MANAGE_BIOMETRIC"/>
     <uses-permission android:name="android.permission.INTERACT_ACROSS_USERS"/>
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
-    <uses-permission android:name="android.permission.DEVICE_POWER"/>
     <uses-permission android:name="android.permission.USE_BIOMETRIC_INTERNAL"/>
     <uses-permission android:name="android.permission.CONTROL_DISPLAY_BRIGHTNESS"/>
-
-    <!-- Required to interact with system services -->
-    <uses-permission android:name="android.permission.BIND_DEVICE_ADMIN"/>
-
-    <!-- Global input monitor for touchscreen FoD gestures -->
-    <uses-permission android:name="android.permission.MONITOR_INPUT"/>
-
-    <!-- Keep the process at foreground priority during optical UDFPS sessions -->
-    <uses-permission android:name="android.permission.SET_PROCESS_LIMIT"/>
+    <uses-permission android:name="android.permission.INTERNAL_SYSTEM_WINDOW"/>
 
     <application
         android:label="SamsungBiometrics"
@@ -43,9 +33,7 @@
         <service
             android:name=".SamsungBiometricService"
             android:directBootAware="true"
-            android:exported="true"
-            android:permission="SamsungBiometricService">
-        </service>
+            android:exported="false" />
 
         <activity
             android:name=".DebugActivity"
