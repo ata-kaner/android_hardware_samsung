@@ -54,10 +54,12 @@ public class DebugActivity
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_debug);
 
-        mMaskView = new MaskView(this);
-        mBlackMaskView = new BlackMaskView(this);
+        BiometricsConfig config = BiometricsConfig.fromContext(this);
+        mMaskView = new MaskView(this, config);
+        mBlackMaskView = new BlackMaskView(this, config);
         mDisplaySolution = mMaskView.getDisplaySolution();
         mBrightnessMonitor = DisplayBrightnessMonitor.getInstance();
+        mBrightnessMonitor.init(this, config);
 
         mClient = new SehFingerprintClient(mMain);
         mClient.connect();

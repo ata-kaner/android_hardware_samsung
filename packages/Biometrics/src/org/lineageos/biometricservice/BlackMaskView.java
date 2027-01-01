@@ -31,11 +31,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class BlackMaskView implements DisplayBrightnessMonitor.OnBrightnessListener {
     private static final String TAG = "SB_BlackMaskView";
-    private static final long INITIAL_TIMEOUT_MS = 70L;
-    private static final long AOD_EXTEND_MS = 35L;
-    private static final long MAX_TOTAL_TIMEOUT_MS = 350L;
 
     private final Context mContext;
+    private final BiometricsConfig mConfig;
     private final WindowManager mWm;
     private final Handler mMain = new Handler(Looper.getMainLooper());
     private final DisplayBrightnessMonitor mBrightnessMonitor;
@@ -49,7 +47,12 @@ public final class BlackMaskView implements DisplayBrightnessMonitor.OnBrightnes
     private final Runnable mTimeoutRunnable = this::onTimeoutTick;
 
     public BlackMaskView(Context context) {
+        this(context, BiometricsConfig.fromContext(context));
+    }
+
+    public BlackMaskView(Context context, BiometricsConfig config) {
         mContext = context;
+        mConfig = config;
         mWm = context.getSystemService(WindowManager.class);
         mBrightnessMonitor = DisplayBrightnessMonitor.getInstance();
     }
@@ -67,7 +70,7 @@ public final class BlackMaskView implements DisplayBrightnessMonitor.OnBrightnes
         }
 
         mInitialBrightness = mBrightnessMonitor.getCurrentBrightness();
-        mElapsedTimeoutMs = INITIAL_TIMEOUT_MS;
+        mElapsedTimeoutMs = mConfig.blackMaskInitialTimeoutMs;
 
         mMain.post(() -> {
             if (!mShowing.get())
@@ -78,7 +81,7 @@ public final class BlackMaskView implements DisplayBrightnessMonitor.OnBrightnes
                 mWm.addView(mSurfaceView, buildLayoutParams());
                 mBrightnessMonitor.registerListener(this);
                 mMain.removeCallbacks(mTimeoutRunnable);
-                mMain.postDelayed(mTimeoutRunnable, INITIAL_TIMEOUT_MS);
+                mMain.postDelayed(mTimeoutRunnable, mConfig.blackMaskInitialTimeoutMs);
                 Log.i(TAG, "show: black mask visible (initialBl=" + mInitialBrightness + ")");
             } catch (Exception e) {
                 Log.e(TAG, "Failed to add black mask view to WindowManager", e);
@@ -130,12 +133,13 @@ public final class BlackMaskView implements DisplayBrightnessMonitor.OnBrightnes
             return;
         boolean stillInAod = mDisplayStateListener != null
                 && (!mDisplayStateListener.isScreenOn() || !mDisplayStateListener.isInteractive());
-        if (stillInAod && mElapsedTimeoutMs < MAX_TOTAL_TIMEOUT_MS) {
-            mElapsedTimeoutMs += AOD_EXTEND_MS;
+        if (stillInAod && mElapsedTimeoutMs < mConfig.blackMaskMaxTotalTimeoutMs) {
+            mElapsedTimeoutMs += mConfig.blackMaskAodExtendMs;
             Log.d(TAG,
-                    "Display still transitioning from AOD; extending black mask by " + AOD_EXTEND_MS
-                            + "ms (total=" + mElapsedTimeoutMs + "ms)");
-            mMain.postDelayed(mTimeoutRunnable, AOD_EXTEND_MS);
+                    "Display still transitioning from AOD; extending black mask by "
+                            + mConfig.blackMaskAodExtendMs + "ms (total=" + mElapsedTimeoutMs
+                            + "ms)");
+            mMain.postDelayed(mTimeoutRunnable, mConfig.blackMaskAodExtendMs);
             return;
         }
         hide();

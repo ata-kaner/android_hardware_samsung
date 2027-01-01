@@ -46,8 +46,8 @@ public final class DisplayBrightnessMonitor {
     public static DisplayBrightnessMonitor getInstance() { return InstanceHolder.INSTANCE; }
 
     private final Handler mHandler;
-    private final String mBrightnessFilePath;
-    private final String mMaxBrightnessFilePath;
+    private String mBrightnessFilePath;
+    private String mMaxBrightnessFilePath;
     private final List<OnBrightnessListener> mListeners = new CopyOnWriteArrayList<>();
     private final Runnable mDispatchRunnable = this::dispatchPendingBrightness;
 
@@ -99,9 +99,19 @@ public final class DisplayBrightnessMonitor {
     // ---- Lifecycle & listeners ----
 
     public void init(Context context) {
+        if (context == null)
+            return;
+        init(context, BiometricsConfig.fromContext(context));
+    }
+
+    public void init(Context context, BiometricsConfig config) {
         if (mContext != null || context == null)
             return;
         mContext = context.getApplicationContext();
+        if (config != null) {
+            mBrightnessFilePath = config.backlightSysfsPath;
+            mMaxBrightnessFilePath = config.maxBacklightSysfsPath;
+        }
         mDisplayManager = mContext.getSystemService(DisplayManager.class);
 
         readSysfsMaxBrightness();

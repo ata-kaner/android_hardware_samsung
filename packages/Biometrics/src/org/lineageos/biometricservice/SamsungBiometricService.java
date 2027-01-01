@@ -36,6 +36,7 @@ public class SamsungBiometricService
 
     private final Handler mMain = new Handler(Looper.getMainLooper());
 
+    private BiometricsConfig mConfig;
     private SehFingerprintClient mClient;
     private BioStateListener mBioStateListener;
     private FodController mFod;
@@ -53,7 +54,8 @@ public class SamsungBiometricService
     public void onCreate() {
         super.onCreate();
         Log.i(TAG, "SamsungBiometricService is alive");
-        DisplayBrightnessMonitor.getInstance().init(this);
+        mConfig = BiometricsConfig.fromContext(this);
+        DisplayBrightnessMonitor.getInstance().init(this, mConfig);
         mClient = new SehFingerprintClient(mMain);
         mClient.setListener(this);
         mClient.connect();
@@ -254,7 +256,7 @@ public class SamsungBiometricService
         int type = props.sensorType;
         Log.i(TAG, "Sensor id=" + props.sensorId + " type=" + type);
 
-        mFod = new FodController(this, mClient, mMain);
+        mFod = new FodController(this, mClient, mMain, mConfig);
 
         DisplayManager dm = getSystemService(DisplayManager.class);
         Display display = dm != null ? dm.getDisplay(Display.DEFAULT_DISPLAY) : null;
@@ -274,7 +276,7 @@ public class SamsungBiometricService
                 Log.w(TAG, "Sensor info unavailable from HAL, using fallback until HAL connects");
                 info = FingerprintSensorInfo.createDefault(screen.x, screen.y, xdpi);
             }
-            mOptical = new SamsungOpticalUdfpsService(this, mFod, info);
+            mOptical = new SamsungOpticalUdfpsService(this, mFod, info, mConfig);
         } else if (type != FingerprintSensorProperties.TYPE_UDFPS_ULTRASONIC) {
             Log.i(TAG, "Not an under-display sensor, nothing to do");
             mFod = null;

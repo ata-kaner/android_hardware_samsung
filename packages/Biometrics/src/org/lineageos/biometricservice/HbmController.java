@@ -21,15 +21,6 @@ import android.view.Display;
 public final class HbmController {
     private static final String TAG = "SB_HbmController";
 
-    /** Failsafe timeout to turn off HBM if a screen-off touch never completes. */
-    public static final long SCREEN_OFF_HBM_TIMEOUT_MS = 10_000L;
-
-    /** Delay after hiding MaskView before verifying hardware HBM has turned off. */
-    private static final long HBM_OFF_VERIFY_DELAY_MS = 300L;
-
-    /** Failsafe ceiling when waiting for HBM readiness notification on touch-down. */
-    private static final long HBM_READY_FALLBACK_MS = 150L;
-
     public enum State { INIT, DISPLAY_ON, DISPLAY_OFF, DISPLAY_LIMIT }
 
     public interface Callback {
@@ -41,6 +32,7 @@ public final class HbmController {
     private final DisplayStateListener mDisplayStateListener;
     private final SehFingerprintClient mClient;
     private final Callback mCallback;
+    private final BiometricsConfig mConfig;
 
     private State mState = State.INIT;
     private boolean mSessionActive;
@@ -52,12 +44,13 @@ public final class HbmController {
     private final Runnable mHbmReadyFallbackRunnable = this::onHbmReadyFallback;
 
     public HbmController(Handler main, MaskView maskView, DisplayStateListener displayStateListener,
-            SehFingerprintClient client, Callback callback) {
+            SehFingerprintClient client, Callback callback, BiometricsConfig config) {
         mMain = main;
         mMaskView = maskView;
         mDisplayStateListener = displayStateListener;
         mClient = client;
         mCallback = callback;
+        mConfig = config;
     }
 
     // ---- Timers & failsafes ----
@@ -65,7 +58,7 @@ public final class HbmController {
     private void onScreenOffTimeout() {
         if (mState == State.DISPLAY_LIMIT) {
             Log.w(TAG,
-                    "Screen-off HBM failsafe timeout expired (" + SCREEN_OFF_HBM_TIMEOUT_MS
+                    "Screen-off HBM failsafe timeout expired (" + mConfig.screenOffHbmTimeoutMs
                             + "ms)");
             turnOffHbm(false);
             transitionTo(State.DISPLAY_OFF);
@@ -140,7 +133,7 @@ public final class HbmController {
         if (mState == State.DISPLAY_OFF) {
             transitionTo(State.DISPLAY_LIMIT);
             mMain.removeCallbacks(mScreenOffTimeoutRunnable);
-            mMain.postDelayed(mScreenOffTimeoutRunnable, SCREEN_OFF_HBM_TIMEOUT_MS);
+            mMain.postDelayed(mScreenOffTimeoutRunnable, mConfig.screenOffHbmTimeoutMs);
             turnOnHbm();
         } else if (mState == State.DISPLAY_ON || mState == State.DISPLAY_LIMIT) {
             if (!mMaskView.isShowing()) {
@@ -195,7 +188,7 @@ public final class HbmController {
         } else {
             Log.d(TAG, "HBM not yet active; queuing illumination action");
             mPendingTouchAction = action;
-            mMain.postDelayed(mHbmReadyFallbackRunnable, HBM_READY_FALLBACK_MS);
+            mMain.postDelayed(mHbmReadyFallbackRunnable, mConfig.hbmReadyFallbackMs);
         }
     }
 
@@ -244,7 +237,7 @@ public final class HbmController {
         mMaskView.stop();
         if (mHbmEnabled) {
             mMain.removeCallbacks(mHbmOffVerifyRunnable);
-            mMain.postDelayed(mHbmOffVerifyRunnable, HBM_OFF_VERIFY_DELAY_MS);
+            mMain.postDelayed(mHbmOffVerifyRunnable, mConfig.hbmOffVerifyDelayMs);
         }
     }
 

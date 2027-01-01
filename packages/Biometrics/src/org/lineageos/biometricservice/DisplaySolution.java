@@ -35,11 +35,7 @@ import java.util.Locale;
 public class DisplaySolution {
     private static final String TAG = "SB_DisplaySolution";
 
-    public static final float MAX_ALPHA = 0.93f;
     private static final float DEFAULT_GAMMA = 2.2f;
-    private static final float FALLBACK_GAMMA = 1.85f;
-    private static final float DEFAULT_UDFPS_BRIGHTNESS = 319.0f;
-    private static final float DEFAULT_OPTICAL_NITS = 525.0f;
     private static final float DEFAULT_MAX_BACKLIGHT = 255.0f;
 
     private final float[] mBacklightLut;
@@ -47,13 +43,26 @@ public class DisplaySolution {
     private final float mGamma;
     private final float mMaxBacklight;
     private final int[] mAodBrightnessValues;
+    private final float mMaxAlpha;
+    private final float mFallbackGamma;
+    private final float mDefaultUdfpsBrightness;
+    private final float mDefaultOpticalNits;
 
     public DisplaySolution(Context context) {
+        this(context, BiometricsConfig.fromContext(context));
+    }
+
+    public DisplaySolution(Context context, BiometricsConfig config) {
+        mMaxAlpha = config.maxDimAlpha;
+        mFallbackGamma = config.fallbackGamma;
+        mDefaultUdfpsBrightness = config.defaultUdfpsBrightness;
+        mDefaultOpticalNits = config.defaultOpticalNits;
+
         String[] gammaStrings =
                 context.getResources().getStringArray(R.array.config_displaySolutionGammaValue);
         int[] aodValues = context.getResources().getIntArray(R.array.config_aodBrightnessValues);
 
-        float[][] lut = loadDisplayConfigLut(context);
+        float[][] lut = loadDisplayConfigLut(context, config.maxBacklightSysfsPath);
         if (lut == null) {
             lut = loadResourceLut(context);
         }
@@ -91,7 +100,7 @@ public class DisplaySolution {
     // ---- Alpha calculation ----
 
     /**
-     * Computes compensating dim-layer alpha in {@code [0.0f, MAX_ALPHA]} for the given current
+     * Computes compensating dim-layer alpha in {@code [0.0f, maxDimAlpha]} for the given current
      * backlight level and optical HBM target backlight level:
      * {@code alpha = 1 - ((currentNits * brCtrl) / targetNits) ^ (1 / gamma)}.
      * Falls back to a piecewise luminance approximation if the panel LUT is unavailable.
@@ -99,7 +108,7 @@ public class DisplaySolution {
     public float getAlphaMaskLevel(
             float currentBrightness, float fingerPrintBrightness, float brCtrl) {
         float alpha = calculateAlphaBlendingValue(currentBrightness, fingerPrintBrightness, brCtrl);
-        return Math.min(MAX_ALPHA, Math.max(0.0f, alpha));
+        return Math.min(mMaxAlpha, Math.max(0.0f, alpha));
     }
 
     public float calculateAlphaBlendingValue(
@@ -132,11 +141,11 @@ public class DisplaySolution {
             corr = 0.0f;
         }
         float estNit = Math.max(0.0f, linear - corr);
-        float hbmNit = targetNits > 0.0f ? targetNits : DEFAULT_OPTICAL_NITS;
+        float hbmNit = targetNits > 0.0f ? targetNits : mDefaultOpticalNits;
         if (estNit >= hbmNit) {
             return 0.0f;
         }
-        float alpha = (float) (1.0d - Math.pow(estNit / hbmNit, 1.0d / FALLBACK_GAMMA));
+        float alpha = (float) (1.0d - Math.pow(estNit / hbmNit, 1.0d / mFallbackGamma));
         Log.d(TAG,
                 "Fallback alpha: bl=" + b + " estNit=" + estNit + " hbmNit=" + hbmNit
                         + " -> alpha=" + alpha);
@@ -234,8 +243,7 @@ public class DisplaySolution {
 
     /**
      * Resolves the target optical UDFPS backlight level from the vendor HAL's target nits mapped
-     * through the panel LUT, falling back to {@link #DEFAULT_OPTICAL_NITS} / {@link
-     * #DEFAULT_UDFPS_BRIGHTNESS}.
+     * through the panel LUT, falling back to configured optical defaults.
      */
     public float getUdfpsBrightness() {
         return getUdfpsBrightness(SehFingerprintClient.getTargetNits());
@@ -243,8 +251,8 @@ public class DisplaySolution {
 
     /**
      * Resolves the target optical UDFPS backlight level for an explicit {@code targetNits} value
-     * (from {@link SehFingerprintClient#getSensorTargetNits()}), falling back to {@link
-     * #DEFAULT_OPTICAL_NITS} / {@link #DEFAULT_UDFPS_BRIGHTNESS}.
+     * (from {@link SehFingerprintClient#getSensorTargetNits()}), falling back to configured
+     * optical defaults.
      */
     public float getUdfpsBrightness(int targetNits) {
         if (targetNits > 0) {
@@ -257,16 +265,16 @@ public class DisplaySolution {
             }
         }
 
-        float defaultNitsBl = getFingerPrintBacklightValue(Math.round(DEFAULT_OPTICAL_NITS));
+        float defaultNitsBl = getFingerPrintBacklightValue(Math.round(mDefaultOpticalNits));
         if (defaultNitsBl > 0.0f) {
             Log.i(TAG,
-                    "Resolved UDFPS brightness from default 525 nits -> backlight "
-                            + defaultNitsBl);
+                    "Resolved UDFPS brightness from default " + mDefaultOpticalNits
+                            + " nits -> backlight " + defaultNitsBl);
             return defaultNitsBl;
         }
 
-        Log.i(TAG, "Using fallback UDFPS brightness: " + DEFAULT_UDFPS_BRIGHTNESS);
-        return DEFAULT_UDFPS_BRIGHTNESS;
+        Log.i(TAG, "Using fallback UDFPS brightness: " + mDefaultUdfpsBrightness);
+        return mDefaultUdfpsBrightness;
     }
 
     // ---- LUT loading ----
@@ -296,16 +304,14 @@ public class DisplaySolution {
      * same way as DisplayDeviceConfig, and scales its normalized values to the panel's
      * {@code max_brightness}.
      */
-    private static float[][] loadDisplayConfigLut(Context context) {
+    private static float[][] loadDisplayConfigLut(Context context, String maxBacklightSysfsPath) {
         DisplayManager dm = context.getSystemService(DisplayManager.class);
         Display display = dm != null ? dm.getDisplay(Display.DEFAULT_DISPLAY) : null;
         if (display == null || !(display.getAddress() instanceof DisplayAddress.Physical)) {
             return null;
         }
 
-        int maxBacklight =
-                DisplayBrightnessMonitor.readIntFromFile(
-                        DisplayBrightnessMonitor.getMaxBrightnessFilePath());
+        int maxBacklight = DisplayBrightnessMonitor.readIntFromFile(maxBacklightSysfsPath);
         if (maxBacklight <= 0) {
             return null;
         }

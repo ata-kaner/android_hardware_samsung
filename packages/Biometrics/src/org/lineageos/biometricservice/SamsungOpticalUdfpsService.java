@@ -27,34 +27,8 @@ public class SamsungOpticalUdfpsService
                    HbmController.Callback {
     private static final String TAG = "SB_OpticalUdfpsService";
 
-    /** WakeLock duration covering the 10 s screen-off HBM window plus safety margin. */
-    private static final long WAKELOCK_TIMEOUT_MS = 11_000L;
-    private static final long WAKELOCK_RELEASE_DEBOUNCE_MS = 1_500L;
-    private static final long MAX_CIRCLE_TIMEOUT_MS = 1_500L;
-
-    /** Delay (~2 frames at 60 Hz) after illuminating before notifying touch-down to the HAL. */
-    private static final long TOUCH_DOWN_DELIVERY_DELAY_MS = 34L;
-
-    /** Delay (~4 frames at 60 Hz) for tablet panels with a HW self-mask light source. */
-    private static final long TOUCH_DOWN_DELIVERY_DELAY_TABLET_HW_LS_MS = 66L;
-
-    /**
-     * Failsafe for delivering touch-down while waiting for the illumination to enable HBM, which
-     * takes longer when the panel has to power on first.
-     */
-    private static final long TOUCH_DOWN_HBM_FALLBACK_MS = 500L;
-
-    /** Failsafe forced touch-up after capture completes (disabled during enrollment). */
-    private static final long CAPTURE_COMPLETE_TOUCH_UP_TIMEOUT_MS = 1_000L;
-
-    /**
-     * Debounce for interactive KEYGUARD_AUTH starts so AOSP's brief (~11 ms) auth start/cancel
-     * race at the end of PIN/Swipe unlock never flashes HBM on an unlocked screen. Flushed
-     * immediately on finger-down.
-     */
-    private static final long KEYGUARD_SESSION_START_DEBOUNCE_MS = 50L;
-
     private final Handler mMain = new Handler(Looper.getMainLooper());
+    private final BiometricsConfig mConfig;
     private final DisplayStateListener mDisplayStateListener;
     private final MaskView mMaskView;
     private final BlackMaskView mBlackMaskView;
@@ -83,9 +57,11 @@ public class SamsungOpticalUdfpsService
     private final Runnable mDeferredKeyguardStartRunnable = this::startDeferredKeyguardSession;
 
     public SamsungOpticalUdfpsService(
-            Context context, FodController fod, FingerprintSensorInfo sensorInfo) {
+            Context context, FodController fod, FingerprintSensorInfo sensorInfo,
+            BiometricsConfig config) {
         Log.i(TAG, "SamsungOpticalUdfpsService is starting");
 
+        mConfig = config;
         mFod = fod;
         mIsTablet = context.getResources().getConfiguration().smallestScreenWidthDp >= 600;
         mKeyguardManager = context.getSystemService(KeyguardManager.class);
@@ -98,8 +74,8 @@ public class SamsungOpticalUdfpsService
             mWakeLock = null;
         }
 
-        mMaskView = new MaskView(context);
-        mBlackMaskView = new BlackMaskView(context);
+        mMaskView = new MaskView(context, config);
+        mBlackMaskView = new BlackMaskView(context, config);
 
         mUseHwLightSource = mFod.getClient().isHwLightSourceSupported();
         mMaskView.setUseHwLightSource(mUseHwLightSource);
@@ -120,8 +96,8 @@ public class SamsungOpticalUdfpsService
         mBlackMaskView.setDisplayStateListener(mDisplayStateListener);
         mDisplayStateListener.register();
 
-        mHbmController =
-                new HbmController(mMain, mMaskView, mDisplayStateListener, mFod.getClient(), this);
+        mHbmController = new HbmController(
+                mMain, mMaskView, mDisplayStateListener, mFod.getClient(), this, config);
 
         mFod.setFodListener(this);
     }
@@ -144,8 +120,7 @@ public class SamsungOpticalUdfpsService
         boolean screenOn =
                 mDisplayStateListener.isScreenOn() && mDisplayStateListener.isInteractive();
         Log.d(TAG,
-                "Delivering touch-down to HAL after " + TOUCH_DOWN_DELIVERY_DELAY_MS
-                        + "ms (alpha=" + alpha + ", screenOn=" + screenOn + ")");
+                "Delivering touch-down to HAL (alpha=" + alpha + ", screenOn=" + screenOn + ")");
         mFod.getClient().notifyTouchEvent(true, alpha, screenOn);
     }
 
@@ -221,7 +196,7 @@ public class SamsungOpticalUdfpsService
         mMain.removeCallbacks(mDeferredKeyguardStartRunnable);
         mFingerDown = true;
 
-        acquireWakeLock(WAKELOCK_TIMEOUT_MS);
+        acquireWakeLock(mConfig.wakeLockTimeoutMs);
 
         if (!mDisplayStateListener.isScreenOn() || mDisplayStateListener.isDoze()
                 || !mDisplayStateListener.isInteractive()) {
@@ -253,7 +228,7 @@ public class SamsungOpticalUdfpsService
         } else if (mHbmController.getState() == HbmController.State.DISPLAY_LIMIT) {
             mHbmController.onScreenOffFingerUp();
         }
-        scheduleReleaseWakeLock(WAKELOCK_RELEASE_DEBOUNCE_MS);
+        scheduleReleaseWakeLock(mConfig.wakeLockReleaseDebounceMs);
     }
 
     @Override
@@ -280,7 +255,7 @@ public class SamsungOpticalUdfpsService
         Log.d(TAG, "onOpticalCaptureStarted");
         if (!mFingerDown && mBiometricState != BiometricStateListener.STATE_IDLE) {
             mFingerDown = true;
-            acquireWakeLock(WAKELOCK_TIMEOUT_MS);
+            acquireWakeLock(mConfig.wakeLockTimeoutMs);
             mHbmController.onFingerDown();
             mHbmController.runWhenHbmReady(this::startCircleIllumination);
         }
@@ -297,7 +272,8 @@ public class SamsungOpticalUdfpsService
 
         if (mFingerDown && mBiometricState != BiometricStateListener.STATE_ENROLLING) {
             mMain.removeCallbacks(mForcedTouchUpRunnable);
-            mMain.postDelayed(mForcedTouchUpRunnable, CAPTURE_COMPLETE_TOUCH_UP_TIMEOUT_MS);
+            mMain.postDelayed(
+                    mForcedTouchUpRunnable, mConfig.captureCompleteTouchUpTimeoutMs);
         }
         if (mBiometricState == BiometricStateListener.STATE_IDLE) {
             mHbmController.stopSession();
@@ -418,7 +394,7 @@ public class SamsungOpticalUdfpsService
                     return;
                 }
                 mMain.postDelayed(
-                        mDeferredKeyguardStartRunnable, KEYGUARD_SESSION_START_DEBOUNCE_MS);
+                        mDeferredKeyguardStartRunnable, mConfig.keyguardSessionStartDebounceMs);
             } else {
                 mHbmController.startSession();
             }
@@ -441,13 +417,14 @@ public class SamsungOpticalUdfpsService
         if (mDestroyed || !mFingerDown)
             return;
         startCircleIllumination();
-        long delayMs = (mIsTablet && mUseHwLightSource) ? TOUCH_DOWN_DELIVERY_DELAY_TABLET_HW_LS_MS
-                                                        : TOUCH_DOWN_DELIVERY_DELAY_MS;
+        long delayMs = (mIsTablet && mUseHwLightSource)
+                ? mConfig.touchDownDeliveryDelayTabletHwLsMs
+                : mConfig.touchDownDeliveryDelayMs;
         // The illumination is what enables HBM, so the HBM ready fallback may have run this
         // before it is on. Capturing before then gives a dark image, so wait for it.
         mTouchDownAwaitingHbm = !mHbmController.isHbmEnabled();
         if (mTouchDownAwaitingHbm) {
-            delayMs = TOUCH_DOWN_HBM_FALLBACK_MS;
+            delayMs = mConfig.touchDownHbmFallbackMs;
         }
         mMain.removeCallbacks(mDeliverTouchDownRunnable);
         mMain.postDelayed(mDeliverTouchDownRunnable, delayMs);
@@ -460,7 +437,7 @@ public class SamsungOpticalUdfpsService
         } else {
             mMaskView.showCircle();
         }
-        mMain.postDelayed(mCircleTimeoutRunnable, MAX_CIRCLE_TIMEOUT_MS);
+        mMain.postDelayed(mCircleTimeoutRunnable, mConfig.maxCircleTimeoutMs);
     }
 
     private void stopCircleIllumination() {

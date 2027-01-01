@@ -40,11 +40,10 @@ public final class MaskView implements DisplayBrightnessMonitor.OnBrightnessList
     private static final String CIRCLE_WINDOW_TITLE = "FP LightSource";
     private static final String RR_LOCK_WINDOW_TITLE = "FP RefreshRateLock";
 
-    private static final int DEFAULT_BRIGHTNESS = 127;
     private static final float BRIGHTNESS_CONTROL_FACTOR = 1.0f;
-    private static final long RR_LOCK_RELEASE_TIMEOUT_MS = 350L;
 
     private final Context mContext;
+    private final BiometricsConfig mConfig;
     private final WindowManager mWm;
     private final DisplayManager mDisplayManager;
     private final Handler mMain = new Handler(Looper.getMainLooper());
@@ -69,12 +68,17 @@ public final class MaskView implements DisplayBrightnessMonitor.OnBrightnessList
     private final Runnable mReleaseRrLockTimeout = this::removeRefreshRateLockWindow;
 
     public MaskView(Context context) {
+        this(context, BiometricsConfig.fromContext(context));
+    }
+
+    public MaskView(Context context, BiometricsConfig config) {
         mContext = context;
+        mConfig = config;
         mWm = context.getSystemService(WindowManager.class);
         mDisplayManager = context.getSystemService(DisplayManager.class);
-        mDisplaySolution = new DisplaySolution(context);
+        mDisplaySolution = new DisplaySolution(context, config);
         mDisplayBrightnessMonitor = DisplayBrightnessMonitor.getInstance();
-        mDisplayBrightnessMonitor.init(context);
+        mDisplayBrightnessMonitor.init(context, config);
         mDisplayBrightnessMonitor.setMaxBacklight(mDisplaySolution.getMaxBacklight());
     }
 
@@ -266,7 +270,9 @@ public final class MaskView implements DisplayBrightnessMonitor.OnBrightnessList
         if (display == null)
             return 0.0f;
         float currentRate = display.getRefreshRate();
-        return currentRate >= 90.0f ? 120.0f : 60.0f;
+        return currentRate >= mConfig.hbmHighRefreshRateThreshold
+                ? mConfig.hbmHighRefreshRate
+                : mConfig.hbmLowRefreshRate;
     }
 
     private void addRefreshRateLockWindow(float refreshRate) {
@@ -288,7 +294,7 @@ public final class MaskView implements DisplayBrightnessMonitor.OnBrightnessList
             mWm.addView(mRrLockView, lp);
             mRrLockAdded = true;
             mMain.removeCallbacks(mReleaseRrLockTimeout);
-            mMain.postDelayed(mReleaseRrLockTimeout, RR_LOCK_RELEASE_TIMEOUT_MS);
+            mMain.postDelayed(mReleaseRrLockTimeout, mConfig.hbmRefreshRateReleaseTimeoutMs);
             Log.d(TAG, "Holding refresh rate " + refreshRate + "Hz until HBM exits");
         } catch (Exception e) {
             Log.w(TAG, "Failed to add refresh-rate lock window", e);
@@ -344,7 +350,7 @@ public final class MaskView implements DisplayBrightnessMonitor.OnBrightnessList
                 ? displayBrightness
                 : mDisplayBrightnessMonitor.getCurrentBrightness();
         if (rawBrightness < 0) {
-            rawBrightness = DEFAULT_BRIGHTNESS;
+            rawBrightness = mConfig.defaultBrightness;
         }
 
         float effectiveBrightness;

@@ -28,12 +28,6 @@ import android.view.Display;
 public class FodController implements SehFingerprintClient.Listener {
     private static final String TAG = "SB_FodController";
 
-    /** Duration of the AoD fast-mode window after a touch before reverting to strict mode. */
-    private static final long AOD_FAST_TIMEOUT_MS = 5000;
-
-    /** Settle delay after SCREEN_OFF before evaluating display state (allows DOZE to engage). */
-    private static final long SCREEN_OFF_SETTLE_MS = 500;
-
     private static final String SETTING_SCREEN_OFF_UDFPS = "screen_off_udfps_enabled";
 
     /** Unified listener for TSP FoD touch events, AoD transitions, and HBM updates. */
@@ -52,6 +46,7 @@ public class FodController implements SehFingerprintClient.Listener {
     private final Context mContext;
     private final SehFingerprintClient mClient;
     private final Handler mHandler;
+    private final BiometricsConfig mConfig;
     private final DisplayManager mDisplayManager;
     private final PowerManager mPowerManager;
     private final PowerManager.WakeLock mWakeLock;
@@ -89,7 +84,7 @@ public class FodController implements SehFingerprintClient.Listener {
                     break;
                 case Intent.ACTION_SCREEN_OFF:
                     mHandler.removeCallbacks(mEvaluateRunnable);
-                    mHandler.postDelayed(mEvaluateRunnable, SCREEN_OFF_SETTLE_MS);
+                    mHandler.postDelayed(mEvaluateRunnable, mConfig.fodScreenOffSettleMs);
                     break;
             }
         }
@@ -116,10 +111,12 @@ public class FodController implements SehFingerprintClient.Listener {
         evaluateState();
     };
 
-    public FodController(Context context, SehFingerprintClient client, Handler handler) {
+    public FodController(Context context, SehFingerprintClient client, Handler handler,
+            BiometricsConfig config) {
         mContext = context;
         mClient = client;
         mHandler = handler;
+        mConfig = config;
         mDisplayManager = context.getSystemService(DisplayManager.class);
         mKeyguardManager = context.getSystemService(KeyguardManager.class);
         mPowerManager = context.getSystemService(PowerManager.class);
@@ -324,11 +321,11 @@ public class FodController implements SehFingerprintClient.Listener {
         mHandler.removeCallbacks(mAodFastTimeout);
 
         if (mWakeLock != null) {
-            mWakeLock.acquire(AOD_FAST_TIMEOUT_MS);
+            mWakeLock.acquire(mConfig.fodAodFastTimeoutMs);
         }
 
         transitionToState(FodState.AOD_FAST);
-        mHandler.postDelayed(mAodFastTimeout, AOD_FAST_TIMEOUT_MS);
+        mHandler.postDelayed(mAodFastTimeout, mConfig.fodAodFastTimeoutMs);
     }
 
     private void onUdfpsSettingChanged() {
