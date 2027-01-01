@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package org.lineageos.biometricservice;
+package org.lineageos.biometricservice.optical;
 
 import android.content.Context;
 import android.content.res.Configuration;
@@ -18,6 +18,8 @@ import android.view.Display;
 import android.view.SurfaceControl;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
+
+import org.lineageos.biometricservice.sensor.FingerprintSensorInfo;
 
 /**
  * Draws the optical UDFPS illumination circle on a transparent {@link SurfaceView} positioned at

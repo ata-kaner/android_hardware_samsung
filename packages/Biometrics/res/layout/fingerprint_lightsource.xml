@@ -15,7 +15,7 @@
          UDFPS_TOUCHED_LAYER_NAME without colliding with SystemUI's window title.
          Starts INVISIBLE; LightSourceView.show()/hide() manages visibility and canvas clearing.
     -->
-    <org.lineageos.biometricservice.LightSourceView
+    <org.lineageos.biometricservice.optical.LightSourceView
         android:id="@+id/fingerprint_lightsource_surfaceview"
         android:layout_width="match_parent"
         android:layout_height="match_parent"

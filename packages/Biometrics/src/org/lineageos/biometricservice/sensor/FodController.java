@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package org.lineageos.biometricservice;
+package org.lineageos.biometricservice.sensor;
 
 import android.content.Context;
 import android.content.Intent;
@@ -17,7 +17,10 @@ import android.provider.Settings;
 import android.util.Log;
 import android.view.Display;
 
-import org.lineageos.biometricservice.FodModePolicy.FodMode;
+import org.lineageos.biometricservice.config.BiometricsConfig;
+import org.lineageos.biometricservice.framework.DisplayStateListener;
+import org.lineageos.biometricservice.hal.SehFingerprintClient;
+import org.lineageos.biometricservice.sensor.FodModePolicy.FodMode;
 
 /**
  * Manages touchscreen FoD (fingerprint-on-display) gesture modes and touch event forwarding for

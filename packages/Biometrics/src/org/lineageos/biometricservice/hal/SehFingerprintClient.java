@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package org.lineageos.biometricservice;
+package org.lineageos.biometricservice.hal;
 
 import android.graphics.Rect;
 import android.os.Handler;
@@ -11,6 +11,8 @@ import android.os.IBinder;
 import android.os.RemoteException;
 import android.os.ServiceManager;
 import android.util.Log;
+
+import org.lineageos.biometricservice.sensor.FingerprintSensorInfo;
 
 import vendor.samsung.hardware.biometrics.fingerprint.ISehFingerprint;
 import vendor.samsung.hardware.biometrics.fingerprint.ISehFingerprintCallback;

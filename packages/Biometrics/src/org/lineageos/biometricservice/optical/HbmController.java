@@ -3,11 +3,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package org.lineageos.biometricservice;
+package org.lineageos.biometricservice.optical;
 
 import android.os.Handler;
 import android.util.Log;
 import android.view.Display;
+
+import org.lineageos.biometricservice.config.BiometricsConfig;
+import org.lineageos.biometricservice.framework.DisplayStateListener;
+import org.lineageos.biometricservice.hal.SehFingerprintClient;
 
 /**
  * 4-state optical HBM controller ({@code INIT}, {@code DISPLAY_ON}, {@code DISPLAY_OFF}, and

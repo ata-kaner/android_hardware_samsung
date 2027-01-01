@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package org.lineageos.biometricservice;
+package org.lineageos.biometricservice.framework;
 
 import android.content.Context;
 import android.database.ContentObserver;
@@ -16,6 +16,9 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.Display;
+
+import org.lineageos.biometricservice.Utils;
+import org.lineageos.biometricservice.config.BiometricsConfig;
 
 import java.io.File;
 import java.io.IOException;
@@ -348,7 +351,7 @@ public final class DisplayBrightnessMonitor {
 
     public int getBrightnessFromFile() { return readIntFromFile(mBrightnessFilePath); }
 
-    static int readIntFromFile(String path) {
+    public static int readIntFromFile(String path) {
         byte[] data;
         try {
             data = Utils.readFile(new File(path));

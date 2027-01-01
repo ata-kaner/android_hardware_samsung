@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package org.lineageos.biometricservice;
+package org.lineageos.biometricservice.optical;
 
 import android.content.Context;
 import android.graphics.PixelFormat;
@@ -16,6 +16,12 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+
+import org.lineageos.biometricservice.R;
+import org.lineageos.biometricservice.config.BiometricsConfig;
+import org.lineageos.biometricservice.framework.DisplayBrightnessMonitor;
+import org.lineageos.biometricservice.framework.DisplayStateListener;
+import org.lineageos.biometricservice.sensor.FingerprintSensorInfo;
 
 /**
  * Optical UDFPS overlay manager.

@@ -19,6 +19,14 @@ import android.view.WindowInsets;
 import android.widget.Switch;
 import android.widget.TextView;
 
+import org.lineageos.biometricservice.config.BiometricsConfig;
+import org.lineageos.biometricservice.framework.DisplayBrightnessMonitor;
+import org.lineageos.biometricservice.hal.SehFingerprintClient;
+import org.lineageos.biometricservice.optical.BlackMaskView;
+import org.lineageos.biometricservice.optical.DisplaySolution;
+import org.lineageos.biometricservice.optical.MaskView;
+import org.lineageos.biometricservice.sensor.FingerprintSensorInfo;
+
 /**
  * Diagnostic activity for manually testing optical UDFPS overlays and inspecting live dimming
  * and HBM telemetry. Hidden from launchers; launch via {@code am start} with {@code DUMP} access.

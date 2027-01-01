@@ -18,15 +18,21 @@ import android.os.Looper;
 import android.util.Log;
 import android.view.Display;
 
+import org.lineageos.biometricservice.config.BiometricsConfig;
+import org.lineageos.biometricservice.framework.BioStateListener;
+import org.lineageos.biometricservice.framework.DisplayBrightnessMonitor;
+import org.lineageos.biometricservice.framework.DisplayStateListener;
+import org.lineageos.biometricservice.hal.SehFingerprintClient;
+import org.lineageos.biometricservice.sensor.OpticalUdfpsController;
+import org.lineageos.biometricservice.sensor.UdfpsModeController;
+import org.lineageos.biometricservice.sensor.UltrasonicUdfpsController;
+
 /**
  * Single entry point for both optical and ultrasonic under-display sensors.
  *
- * <p>The sensor type reported by the framework decides what runs:
- * <ul>
- *   <li>Ultrasonic: {@link FodController} only (TSP FoD enable + rect).</li>
- *   <li>Optical: {@link FodController} plus {@link SamsungOpticalUdfpsService}
- *       (dim layer, light circle, black mask, finger detection).</li>
- * </ul>
+ * <p>Owns framework listeners and the {@link SehFingerprintClient} lifecycle, and dispatches all
+ * events to an explicit {@link UdfpsModeController} selected from the reported sensor type
+ * ({@link OpticalUdfpsController} or {@link UltrasonicUdfpsController}).
  */
 public class SamsungBiometricService
         extends Service implements BioStateListener.OnBiometricStateChangedListener,
@@ -40,8 +46,7 @@ public class SamsungBiometricService
     private SehFingerprintClient mClient;
     private DisplayStateListener mDisplayStateListener;
     private BioStateListener mBioStateListener;
-    private FodController mFod;
-    private SamsungOpticalUdfpsService mOptical;
+    private UdfpsModeController mController;
 
     private int mBioState;
     private boolean mSensorHandled;
@@ -80,13 +85,9 @@ public class SamsungBiometricService
             mBioStateListener.unregister();
             mBioStateListener = null;
         }
-        if (mOptical != null) {
-            mOptical.destroy();
-            mOptical = null;
-        }
-        if (mFod != null) {
-            mFod.stop();
-            mFod = null;
+        if (mController != null) {
+            mController.stop();
+            mController = null;
         }
         if (mDisplayStateListener != null) {
             mDisplayStateListener.unregister();
@@ -107,7 +108,7 @@ public class SamsungBiometricService
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        if (mDestroyed || !mSensorHandled || mFod == null)
+        if (mDestroyed || mController == null)
             return;
         DisplayManager dm = getSystemService(DisplayManager.class);
         Display display = dm != null ? dm.getDisplay(Display.DEFAULT_DISPLAY) : null;
@@ -117,8 +118,10 @@ public class SamsungBiometricService
                 && Math.abs(mLastXDpi - xdpi) < 0.01f) {
             return;
         }
+        mLastDisplaySize = screen;
+        mLastXDpi = xdpi;
         Log.i(TAG, "Display geometry changed: " + screen.x + "x" + screen.y + " xdpi=" + xdpi);
-        syncHalDisplayAndSensorInfo();
+        mController.onDisplayGeometryChanged(screen, xdpi);
     }
 
     // ---- BioStateListener callbacks (binder threads) ----
@@ -129,49 +132,45 @@ public class SamsungBiometricService
             if (mDestroyed)
                 return;
             mBioState = newState;
-            dispatchBioState();
+            if (mController != null) {
+                mController.onBiometricStateChanged(mBioState);
+            }
         });
     }
 
     @Override
     public void onAuthenticationAcquired(int acquiredInfo) {
         mMain.post(() -> {
-            if (mDestroyed)
+            if (mDestroyed || mController == null)
                 return;
-            if (mOptical != null)
-                mOptical.onAuthenticationAcquired(acquiredInfo);
+            mController.onAuthenticationAcquired(acquiredInfo);
         });
     }
 
     @Override
     public void onAuthenticationFailed() {
         mMain.post(() -> {
-            if (mDestroyed)
+            if (mDestroyed || mController == null)
                 return;
-            if (mOptical != null)
-                mOptical.onAuthenticationFailed();
+            mController.onAuthenticationFailed();
         });
     }
 
     @Override
     public void onAuthenticationError(int errorCode, String errString) {
         mMain.post(() -> {
-            if (mDestroyed)
+            if (mDestroyed || mController == null)
                 return;
-            if (mOptical != null)
-                mOptical.onAuthenticationError(errorCode, errString);
+            mController.onAuthenticationError(errorCode, errString);
         });
     }
 
     @Override
     public void onAuthenticationSucceeded() {
         mMain.post(() -> {
-            if (mDestroyed)
+            if (mDestroyed || mController == null)
                 return;
-            if (mFod != null)
-                mFod.onAuthenticationSucceeded();
-            if (mOptical != null)
-                mOptical.onAuthenticationSucceeded();
+            mController.onAuthenticationSucceeded();
         });
     }
 
@@ -184,76 +183,54 @@ public class SamsungBiometricService
 
     @Override
     public void onConnected() {
-        if (mDestroyed)
+        if (mDestroyed || mController == null)
             return;
-        syncHalDisplayAndSensorInfo();
-        if (mFod != null) {
-            mFod.onConnected();
-        }
+        mController.onConnected();
     }
 
     @Override
     public void onDisconnected() {
-        if (mDestroyed)
+        if (mDestroyed || mController == null)
             return;
-        if (mFod != null) {
-            mFod.onDisconnected();
-        }
+        mController.onDisconnected();
     }
 
     @Override
     public void onFingerDown(int x, int y) {
-        if (mDestroyed)
+        if (mDestroyed || mController == null)
             return;
-        if (mFod != null) {
-            mFod.onFingerDown(x, y);
-        }
+        mController.onFingerDown(x, y);
     }
 
     @Override
     public void onFingerUp() {
-        if (mDestroyed)
+        if (mDestroyed || mController == null)
             return;
-        if (mFod != null) {
-            mFod.onFingerUp();
-        }
+        mController.onFingerUp();
     }
 
     @Override
     public void onOpticalCaptureStarted() {
-        if (mDestroyed)
+        if (mDestroyed || mController == null)
             return;
-        if (mFod != null) {
-            mFod.onOpticalCaptureStarted();
-        }
+        mController.onOpticalCaptureStarted();
     }
 
     @Override
     public void onOpticalCaptureFinished() {
-        if (mDestroyed)
+        if (mDestroyed || mController == null)
             return;
-        if (mFod != null) {
-            mFod.onOpticalCaptureFinished();
-        }
+        mController.onOpticalCaptureFinished();
     }
 
     @Override
     public void onHbmChanged(boolean enabled) {
-        if (mDestroyed)
+        if (mDestroyed || mController == null)
             return;
-        if (mFod != null) {
-            mFod.onHbmChanged(enabled);
-        }
+        mController.onHbmChanged(enabled);
     }
 
     // ---- Sensor initialization (main thread) ----
-
-    private void dispatchBioState() {
-        if (mFod != null)
-            mFod.onBiometricStateChanged(mBioState);
-        if (mOptical != null)
-            mOptical.onBiometricStateChanged(mBioState);
-    }
 
     private void setupForSensor(FingerprintSensorPropertiesInternal props) {
         if (mDestroyed || mSensorHandled)
@@ -263,65 +240,28 @@ public class SamsungBiometricService
         int type = props.sensorType;
         Log.i(TAG, "Sensor id=" + props.sensorId + " type=" + type);
 
-        mFod = new FodController(this, mClient, mMain, mDisplayStateListener, mConfig);
-
         DisplayManager dm = getSystemService(DisplayManager.class);
         Display display = dm != null ? dm.getDisplay(Display.DEFAULT_DISPLAY) : null;
-        // Sensor geometry is in natural orientation, which the light source rotates from.
         Point screen = Utils.getNaturalDisplaySize(display);
         float xdpi = Utils.getNaturalXDpi(display, getResources().getDisplayMetrics());
         mLastDisplaySize = screen;
         mLastXDpi = xdpi;
 
-        if (mClient.isConnected()) {
-            mClient.updateDisplayInfo(screen.x, screen.y, xdpi);
-        }
-
         if (type == FingerprintSensorProperties.TYPE_UDFPS_OPTICAL) {
-            FingerprintSensorInfo info = mClient.isConnected() ? mClient.getSensorInfo() : null;
-            if (info == null || info.sensorRadius <= 0) {
-                Log.w(TAG, "Sensor info unavailable from HAL, using fallback until HAL connects");
-                info = FingerprintSensorInfo.createDefault(screen.x, screen.y, xdpi);
-            }
-            mOptical = new SamsungOpticalUdfpsService(
-                    this, mFod, mDisplayStateListener, info, mConfig);
-        } else if (type != FingerprintSensorProperties.TYPE_UDFPS_ULTRASONIC) {
+            mController = new OpticalUdfpsController(
+                    this, mClient, mMain, mDisplayStateListener, mConfig, screen, xdpi);
+        } else if (type == FingerprintSensorProperties.TYPE_UDFPS_ULTRASONIC) {
+            mController = new UltrasonicUdfpsController(
+                    this, mClient, mMain, mDisplayStateListener, mConfig, screen, xdpi);
+        } else {
             Log.i(TAG, "Not an under-display sensor, nothing to do");
-            mFod = null;
             mClient.setListener(null);
             mClient.disconnect();
             return;
         }
 
-        mFod.start();
+        mController.start();
         // The state listener is registered right after this callback; replay anything we have.
-        dispatchBioState();
-    }
-
-    /**
-     * Pushes natural display metrics to the HAL (which recomputes and writes {@code set_fod_rect})
-     * and refreshes optical sensor geometry, light-source mode, and target mask brightness.
-     * Invoked on every HAL connect/reconnect and whenever display size or DPI changes.
-     */
-    private void syncHalDisplayAndSensorInfo() {
-        if (mDestroyed || !mSensorHandled || mFod == null || !mClient.isConnected())
-            return;
-
-        DisplayManager dm = getSystemService(DisplayManager.class);
-        Display display = dm != null ? dm.getDisplay(Display.DEFAULT_DISPLAY) : null;
-        Point screen = Utils.getNaturalDisplaySize(display);
-        float xdpi = Utils.getNaturalXDpi(display, getResources().getDisplayMetrics());
-        mLastDisplaySize = screen;
-        mLastXDpi = xdpi;
-
-        mClient.updateDisplayInfo(screen.x, screen.y, xdpi);
-
-        if (mOptical != null) {
-            FingerprintSensorInfo info = mClient.getSensorInfo();
-            if (info != null && info.sensorRadius > 0) {
-                mOptical.updateSensorInfo(info);
-            }
-            mOptical.onHalConnected();
-        }
+        mController.onBiometricStateChanged(mBioState);
     }
 }

@@ -3,11 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package org.lineageos.biometricservice;
+package org.lineageos.biometricservice.config;
 
 import android.content.Context;
 import android.content.res.Resources;
 import android.os.Build;
+
+import org.lineageos.biometricservice.R;
 
 /**
  * Overlay-backed configuration for optical and ultrasonic UDFPS timings, refresh rates,

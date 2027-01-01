@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package org.lineageos.biometricservice;
+package org.lineageos.biometricservice.sensor;
 
 /**
  * Pure optical fingerprint sensor geometry, rotation transforms, and light-color parsing.

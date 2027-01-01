@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package org.lineageos.biometricservice;
+package org.lineageos.biometricservice.optical;
 
 import android.content.Context;
 import android.graphics.Canvas;
@@ -18,6 +18,10 @@ import android.view.SurfaceControl;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.WindowManager;
+
+import org.lineageos.biometricservice.config.BiometricsConfig;
+import org.lineageos.biometricservice.framework.DisplayBrightnessMonitor;
+import org.lineageos.biometricservice.framework.DisplayStateListener;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 

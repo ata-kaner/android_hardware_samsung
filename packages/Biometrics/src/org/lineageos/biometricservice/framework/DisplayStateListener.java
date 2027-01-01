@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package org.lineageos.biometricservice;
+package org.lineageos.biometricservice.framework;
 
 import android.app.KeyguardManager;
 import android.content.BroadcastReceiver;

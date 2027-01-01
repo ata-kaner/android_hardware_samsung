@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package org.lineageos.biometricservice;
+package org.lineageos.biometricservice.sensor;
 
 /**
  * Pure policy mapping display power state, interactivity, biometric activity, and the

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package org.lineageos.biometricservice;
+package org.lineageos.biometricservice.optical;
 
 import android.app.KeyguardManager;
 import android.content.Context;
@@ -14,6 +14,11 @@ import android.os.Looper;
 import android.os.PowerManager;
 import android.util.Log;
 import android.view.Display;
+
+import org.lineageos.biometricservice.config.BiometricsConfig;
+import org.lineageos.biometricservice.framework.DisplayStateListener;
+import org.lineageos.biometricservice.sensor.FingerprintSensorInfo;
+import org.lineageos.biometricservice.sensor.FodController;
 
 /**
  * Coordinates the optical UDFPS pipeline: dim layer and atomic HBM ({@link HbmController} /

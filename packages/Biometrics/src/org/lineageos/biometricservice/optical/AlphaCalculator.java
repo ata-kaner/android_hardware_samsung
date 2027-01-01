@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package org.lineageos.biometricservice;
+package org.lineageos.biometricservice.optical;
 
 /**
  * Pure optical UDFPS luminance interpolation, dimming alpha calculation, and AOD brightness
