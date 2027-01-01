@@ -448,36 +448,6 @@ void BatteryData::UpdateErrWthm() {
     }
 }
 
-void BatteryData::RestoreUsbHwParam() {
-    if (access(kUsbHwParamSysfs, W_OK) != 0) {
-        return;
-    }
-    std::string efs_data;
-    if (!ReadFileToString(kUsbHwParamEfs, &efs_data)) {
-        return;
-    }
-    std::string trimmed = Trim(efs_data);
-    if (!trimmed.empty() && trimmed.size() < 1024) {
-        WriteSysfs(kUsbHwParamSysfs, trimmed + "\n");
-    }
-}
-
-void BatteryData::UpdateUsbHwParam() {
-    std::string sysfs_data;
-    if (!ReadFileToString(kUsbHwParamSysfs, &sysfs_data)) {
-        return;
-    }
-    std::string sysfs_trim = Trim(sysfs_data);
-    if (sysfs_trim.empty() || sysfs_trim.size() >= 1024) {
-        return;
-    }
-    std::string efs_data;
-    ReadFileToString(kUsbHwParamEfs, &efs_data);
-    if (sysfs_trim != Trim(efs_data)) {
-        WriteEfs(kUsbHwParamEfs, sysfs_trim + "\n");
-    }
-}
-
 void BatteryData::InitCableCount() {
     int fd = open(kCableCountEfs, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
     if (fd >= 0) {

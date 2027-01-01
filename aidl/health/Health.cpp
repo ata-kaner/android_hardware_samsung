@@ -70,7 +70,6 @@ class SamsungHealth : public Health {
         battery_data_.RestoreBatteryCycle();
         battery_data_.RestoreAfterManufactured();
         battery_data_.RestoreErrWthm();
-        battery_data_.RestoreUsbHwParam();
         battery_data_.InitCableCount();
     }
 
@@ -90,7 +89,6 @@ class SamsungHealth : public Health {
         battery_data_.UpdatePrevBattData();
         battery_data_.UpdateAgingHistory(*health_info);
         battery_data_.UpdateErrWthm();
-        battery_data_.UpdateUsbHwParam();
         if (charger_) {
             charger_->OnHealthInfoUpdate(*health_info);
         }
