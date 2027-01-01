@@ -34,7 +34,7 @@ public final class MaskView implements DisplayBrightnessMonitor.OnBrightnessList
     // The illumination circle uses its own title ("FP LightSource") above the dim layer so it
     // does not collide with SystemUI's "UdfpsControllerOverlay".
     private static final String DIM_WINDOW_TITLE = "Dim Layer for UDFPS";
-    private static final String CIRCLE_WINDOW_TITLE = "FP LightSource";
+    private static final String CIRCLE_WINDOW_TITLE = "UdfpsControllerOverlay";
     private static final String RR_LOCK_WINDOW_TITLE = "FP RefreshRateLock";
 
     private static final int DEFAULT_BRIGHTNESS = 127;
