@@ -61,7 +61,7 @@ public class BioStateListener {
             new AuthenticationStateListener.Stub() {
                 @Override
                 public void onAuthenticationAcquired(AuthenticationAcquiredInfo authInfo) {
-                    if (authInfo != null
+                    if (mRegistered.get() && authInfo != null
                             && authInfo.getBiometricSourceType()
                                     == BiometricSourceType.FINGERPRINT) {
                         mListenerCallback.onAuthenticationAcquired(authInfo.getAcquiredInfo());
@@ -70,7 +70,7 @@ public class BioStateListener {
 
                 @Override
                 public void onAuthenticationFailed(AuthenticationFailedInfo authInfo) {
-                    if (authInfo != null
+                    if (mRegistered.get() && authInfo != null
                             && authInfo.getBiometricSourceType()
                                     == BiometricSourceType.FINGERPRINT) {
                         mListenerCallback.onAuthenticationFailed();
@@ -79,7 +79,7 @@ public class BioStateListener {
 
                 @Override
                 public void onAuthenticationError(AuthenticationErrorInfo authInfo) {
-                    if (authInfo != null
+                    if (mRegistered.get() && authInfo != null
                             && authInfo.getBiometricSourceType()
                                     == BiometricSourceType.FINGERPRINT) {
                         mListenerCallback.onAuthenticationError(
@@ -98,7 +98,7 @@ public class BioStateListener {
 
                 @Override
                 public void onAuthenticationSucceeded(AuthenticationSucceededInfo authInfo) {
-                    if (authInfo != null
+                    if (mRegistered.get() && authInfo != null
                             && authInfo.getBiometricSourceType()
                                     == BiometricSourceType.FINGERPRINT) {
                         mListenerCallback.onAuthenticationSucceeded();
@@ -167,7 +167,9 @@ public class BioStateListener {
             mListener = new BiometricStateListener() {
                 @Override
                 public void onStateChanged(@BiometricStateListener.State int newState) {
-                    mListenerCallback.onBiometricStateChanged(newState);
+                    if (mRegistered.get()) {
+                        mListenerCallback.onBiometricStateChanged(newState);
+                    }
                 }
 
                 @Override

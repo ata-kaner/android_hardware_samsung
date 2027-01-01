@@ -25,39 +25,19 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Computes optical UDFPS dim-layer alpha values and backlight-to-nits mappings from the device's
- * panel luminance lookup table (LUT) and AOD brightness buckets.
- *
- * <p>The LUT is read from the display's {@code screenBrightnessMap} in its display device config,
- * falling back to {@code config_screenBrightnessBacklightValue} and {@code
- * config_screenBrightnessNitsValue}.
+ * Loads the device's panel luminance LUT (from display device config or resources) and delegates
+ * dimming alpha, luminance interpolation, and AOD bucket calculations to {@link AlphaCalculator}.
  */
 public class DisplaySolution {
     private static final String TAG = "SB_DisplaySolution";
 
-    private static final float DEFAULT_GAMMA = 2.2f;
-    private static final float DEFAULT_MAX_BACKLIGHT = 255.0f;
-
-    private final float[] mBacklightLut;
-    private final float[] mNitsLut;
-    private final float mGamma;
-    private final float mMaxBacklight;
-    private final int[] mAodBrightnessValues;
-    private final float mMaxAlpha;
-    private final float mFallbackGamma;
-    private final float mDefaultUdfpsBrightness;
-    private final float mDefaultOpticalNits;
+    private final AlphaCalculator mCalculator;
 
     public DisplaySolution(Context context) {
         this(context, BiometricsConfig.fromContext(context));
     }
 
     public DisplaySolution(Context context, BiometricsConfig config) {
-        mMaxAlpha = config.maxDimAlpha;
-        mFallbackGamma = config.fallbackGamma;
-        mDefaultUdfpsBrightness = config.defaultUdfpsBrightness;
-        mDefaultOpticalNits = config.defaultOpticalNits;
-
         String[] gammaStrings =
                 context.getResources().getStringArray(R.array.config_displaySolutionGammaValue);
         int[] aodValues = context.getResources().getIntArray(R.array.config_aodBrightnessValues);
@@ -67,214 +47,66 @@ public class DisplaySolution {
             lut = loadResourceLut(context);
         }
 
-        int lutLen = lut != null ? lut[0].length : 0;
+        float[] blLut = (lut != null) ? lut[0] : null;
+        float[] nitsLut = (lut != null) ? lut[1] : null;
+        float gamma = (gammaStrings != null && gammaStrings.length > 0)
+                ? parseFloatOr(gammaStrings[0], AlphaCalculator.DEFAULT_GAMMA)
+                : AlphaCalculator.DEFAULT_GAMMA;
 
-        if (lutLen > 1) {
-            mBacklightLut = lut[0];
-            mNitsLut = lut[1];
-            float lastBl = mBacklightLut[lutLen - 1];
-            mMaxBacklight = lastBl > 0.0f ? lastBl : DEFAULT_MAX_BACKLIGHT;
-        } else {
-            mBacklightLut = new float[0];
-            mNitsLut = new float[0];
-            mMaxBacklight = DEFAULT_MAX_BACKLIGHT;
-        }
-
-        if (gammaStrings != null && gammaStrings.length > 0) {
-            float parsed = parseFloatOr(gammaStrings[0], DEFAULT_GAMMA);
-            mGamma = parsed > 0.0f ? parsed : DEFAULT_GAMMA;
-        } else {
-            mGamma = DEFAULT_GAMMA;
-        }
-
-        mAodBrightnessValues = (aodValues != null && aodValues.length >= 2) ? aodValues : null;
+        mCalculator = new AlphaCalculator(
+                blLut,
+                nitsLut,
+                gamma,
+                aodValues,
+                config.maxDimAlpha,
+                config.fallbackGamma,
+                config.defaultUdfpsBrightness,
+                config.defaultOpticalNits);
 
         Log.i(TAG,
-                "Initialized DisplaySolution: lutLen=" + mBacklightLut.length
-                        + " maxBacklight=" + mMaxBacklight + " gamma=" + mGamma + " aodBuckets="
-                        + (mAodBrightnessValues != null ? mAodBrightnessValues.length : 0));
+                "Initialized DisplaySolution: lutLen=" + mCalculator.getLutLength()
+                        + " maxBacklight=" + mCalculator.getMaxBacklight()
+                        + " gamma=" + mCalculator.getGamma()
+                        + " aodBuckets=" + mCalculator.getAodBucketCount());
     }
 
-    public float getMaxBacklight() { return mMaxBacklight; }
+    public DisplaySolution(AlphaCalculator calculator) {
+        mCalculator = calculator;
+    }
 
-    // ---- Alpha calculation ----
+    public float getMaxBacklight() { return mCalculator.getMaxBacklight(); }
 
-    /**
-     * Computes compensating dim-layer alpha in {@code [0.0f, maxDimAlpha]} for the given current
-     * backlight level and optical HBM target backlight level:
-     * {@code alpha = 1 - ((currentNits * brCtrl) / targetNits) ^ (1 / gamma)}.
-     * Falls back to a piecewise luminance approximation if the panel LUT is unavailable.
-     */
     public float getAlphaMaskLevel(
             float currentBrightness, float fingerPrintBrightness, float brCtrl) {
-        float alpha = calculateAlphaBlendingValue(currentBrightness, fingerPrintBrightness, brCtrl);
-        return Math.min(mMaxAlpha, Math.max(0.0f, alpha));
+        return mCalculator.getAlphaMaskLevel(currentBrightness, fingerPrintBrightness, brCtrl);
     }
 
     public float calculateAlphaBlendingValue(
             float currentBrightness, float fingerPrintBrightness, float brCtrl) {
-        float currentNits = getNitsForBacklight(currentBrightness);
-        float targetNits = getNitsForBacklight(fingerPrintBrightness);
-
-        if (currentNits > 0.0f && targetNits > 0.0f) {
-            float ratio = (currentNits * brCtrl) / targetNits;
-            if (ratio >= 1.0f) {
-                return 0.0f;
-            }
-            float alpha = (float) (1.0d - Math.pow(ratio, 1.0d / mGamma));
-            Log.d(TAG,
-                    "LUT alpha: bl=" + currentBrightness + " (" + currentNits + " cd) "
-                            + "fpBl=" + fingerPrintBrightness + " (" + targetNits + " cd) "
-                            + "gamma=" + mGamma + " -> alpha=" + alpha);
-            return alpha;
-        }
-
-        // Fallback piecewise luminance estimate when no panel LUT is configured.
-        float b = Math.max(0.0f, currentBrightness);
-        float linear = 1.644f * b;
-        float corr;
-        if (b <= 128.0f) {
-            corr = 0.23f * b - 2.0f;
-        } else if (b <= 255.0f) {
-            corr = (255.0f - b) * 0.215f;
-        } else {
-            corr = 0.0f;
-        }
-        float estNit = Math.max(0.0f, linear - corr);
-        float hbmNit = targetNits > 0.0f ? targetNits : mDefaultOpticalNits;
-        if (estNit >= hbmNit) {
-            return 0.0f;
-        }
-        float alpha = (float) (1.0d - Math.pow(estNit / hbmNit, 1.0d / mFallbackGamma));
-        Log.d(TAG,
-                "Fallback alpha: bl=" + b + " estNit=" + estNit + " hbmNit=" + hbmNit
-                        + " -> alpha=" + alpha);
-        return alpha;
+        return mCalculator.calculateAlphaBlendingValue(
+                currentBrightness, fingerPrintBrightness, brCtrl);
     }
 
-    // ---- Luminance & AOD lookup ----
-
-    /**
-     * Piecewise-linear lookup of panel nits for a given backlight value in the LUT.
-     * Returns {@code -1.0f} if the LUT is unconfigured.
-     */
     public float getNitsForBacklight(float backlight) {
-        int len = mBacklightLut.length;
-        if (len < 2) {
-            return -1.0f;
-        }
-
-        if (backlight <= mBacklightLut[0]) {
-            return mNitsLut[0];
-        }
-        if (backlight >= mBacklightLut[len - 1]) {
-            return mNitsLut[len - 1];
-        }
-
-        // Binary search for the bracketing interval [lo, hi]
-        int lo = 0;
-        int hi = len - 1;
-        while (lo + 1 < hi) {
-            int mid = (lo + hi) >>> 1;
-            if (mBacklightLut[mid] <= backlight) {
-                lo = mid;
-            } else {
-                hi = mid;
-            }
-        }
-
-        float bl0 = mBacklightLut[lo];
-        float bl1 = mBacklightLut[hi];
-        float n0 = mNitsLut[lo];
-        float n1 = mNitsLut[hi];
-        if (bl1 <= bl0) {
-            return n0;
-        }
-        float t = (backlight - bl0) / (bl1 - bl0);
-        return n0 + t * (n1 - n0);
+        return mCalculator.getNitsForBacklight(backlight);
     }
 
-    /**
-     * Finds the lowest backlight value in the LUT whose luminance is at least {@code requiredNits}.
-     */
     public float getFingerPrintBacklightValue(int requiredNits) {
-        for (int i = 0; i < mNitsLut.length; i++) {
-            if (mNitsLut[i] >= 0.0f && requiredNits <= Math.round(mNitsLut[i])) {
-                Log.d(TAG,
-                        "getFingerPrintBacklightValue(" + requiredNits + " cd) -> "
-                                + mBacklightLut[i]);
-                return mBacklightLut[i];
-            }
-        }
-        return -1.0f;
+        return mCalculator.getFingerPrintBacklightValue(requiredNits);
     }
 
-    /**
-     * Quantizes raw brightness into discrete AOD luminance buckets (2, 10, 30, 60 nits) using
-     * {@code config_aodBrightnessValues} and returns the corresponding LUT backlight value.
-     */
     public float getAodBacklightValue(float rawBrightness) {
-        int nitBucket = 2;
-        if (mAodBrightnessValues != null) {
-            for (int idx = mAodBrightnessValues.length - 1; idx >= 0; idx--) {
-                if (idx == 0) {
-                    nitBucket = 2;
-                    break;
-                }
-                int threshold = mAodBrightnessValues[idx];
-                if (threshold > 0 && rawBrightness >= threshold) {
-                    if (idx == 1) {
-                        nitBucket = 10;
-                    } else if (idx == 2) {
-                        nitBucket = 30;
-                    } else {
-                        nitBucket = 60;
-                    }
-                    break;
-                }
-            }
-        } else {
-            nitBucket = rawBrightness > 90.0f ? 60 : 2;
-        }
-
-        float bl = getFingerPrintBacklightValue(nitBucket);
-        return bl >= 0.0f ? bl : rawBrightness;
+        return mCalculator.getAodBacklightValue(rawBrightness);
     }
 
-    /**
-     * Resolves the target optical UDFPS backlight level from the vendor HAL's target nits mapped
-     * through the panel LUT, falling back to configured optical defaults.
-     */
     public float getUdfpsBrightness() {
         return getUdfpsBrightness(SehFingerprintClient.getTargetNits());
     }
 
-    /**
-     * Resolves the target optical UDFPS backlight level for an explicit {@code targetNits} value
-     * (from {@link SehFingerprintClient#getSensorTargetNits()}), falling back to configured
-     * optical defaults.
-     */
     public float getUdfpsBrightness(int targetNits) {
-        if (targetNits > 0) {
-            float bl = getFingerPrintBacklightValue(targetNits);
-            if (bl > 0.0f) {
-                Log.i(TAG,
-                        "Resolved UDFPS brightness from HAL (" + targetNits + " nits) -> backlight "
-                                + bl);
-                return bl;
-            }
-        }
-
-        float defaultNitsBl = getFingerPrintBacklightValue(Math.round(mDefaultOpticalNits));
-        if (defaultNitsBl > 0.0f) {
-            Log.i(TAG,
-                    "Resolved UDFPS brightness from default " + mDefaultOpticalNits
-                            + " nits -> backlight " + defaultNitsBl);
-            return defaultNitsBl;
-        }
-
-        Log.i(TAG, "Using fallback UDFPS brightness: " + mDefaultUdfpsBrightness);
-        return mDefaultUdfpsBrightness;
+        float bl = mCalculator.resolveUdfpsBrightness(targetNits);
+        Log.i(TAG, "Resolved UDFPS brightness (targetNits=" + targetNits + ") -> backlight " + bl);
+        return bl;
     }
 
     // ---- LUT loading ----
@@ -299,11 +131,6 @@ public class DisplaySolution {
         return lut;
     }
 
-    /**
-     * Reads {@code screenBrightnessMap} from the default display's device config, looked up the
-     * same way as DisplayDeviceConfig, and scales its normalized values to the panel's
-     * {@code max_brightness}.
-     */
     private static float[][] loadDisplayConfigLut(Context context, String maxBacklightSysfsPath) {
         DisplayManager dm = context.getSystemService(DisplayManager.class);
         Display display = dm != null ? dm.getDisplay(Display.DEFAULT_DISPLAY) : null;

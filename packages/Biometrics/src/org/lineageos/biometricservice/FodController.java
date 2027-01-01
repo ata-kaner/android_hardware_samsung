@@ -5,14 +5,10 @@
 
 package org.lineageos.biometricservice;
 
-import android.app.KeyguardManager;
-import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.database.ContentObserver;
 import android.hardware.biometrics.BiometricStateListener;
-import android.hardware.display.DisplayManager;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.PowerManager;
@@ -21,11 +17,14 @@ import android.provider.Settings;
 import android.util.Log;
 import android.view.Display;
 
+import org.lineageos.biometricservice.FodModePolicy.FodMode;
+
 /**
  * Manages touchscreen FoD (fingerprint-on-display) gesture modes and touch event forwarding for
  * both optical and ultrasonic sensors via {@link SehFingerprintClient}.
  */
-public class FodController implements SehFingerprintClient.Listener {
+public class FodController implements SehFingerprintClient.Listener,
+                                      DisplayStateListener.OnDisplayStateChangedListener {
     private static final String TAG = "SB_FodController";
 
     private static final String SETTING_SCREEN_OFF_UDFPS = "screen_off_udfps_enabled";
@@ -41,22 +40,17 @@ public class FodController implements SehFingerprintClient.Listener {
         default void onHbmChanged(boolean enabled) {}
     }
 
-    private enum FodState { DISABLED, SCREEN_ON_FAST, AOD_STRICT, AOD_FAST }
-
     private final Context mContext;
     private final SehFingerprintClient mClient;
     private final Handler mHandler;
     private final BiometricsConfig mConfig;
-    private final DisplayManager mDisplayManager;
-    private final PowerManager mPowerManager;
+    private final DisplayStateListener mDisplayStateListener;
     private final PowerManager.WakeLock mWakeLock;
-    private final KeyguardManager mKeyguardManager;
 
-    private FodState mCurrentState = FodState.DISABLED;
+    private FodMode mCurrentMode = FodMode.DISABLED;
     private boolean mScreenOffUdfpsEnabled;
     private int mBiometricState = BiometricStateListener.STATE_IDLE;
     private boolean mRunning;
-
     private Boolean mLastIconVisible;
 
     private ContentObserver mUdfpsObserver;
@@ -65,63 +59,22 @@ public class FodController implements SehFingerprintClient.Listener {
     private final Runnable mEvaluateRunnable = this::evaluateState;
 
     private final Runnable mAodFastTimeout = () -> {
-        if (mCurrentState == FodState.AOD_FAST) {
+        if (mCurrentMode == FodMode.AOD_FAST) {
             Log.d(TAG, "AoD fast mode timeout expired, reverting to strict");
-            transitionToState(FodState.AOD_STRICT);
+            transitionToState(FodMode.AOD_STRICT);
         }
-    };
-
-    private final BroadcastReceiver mScreenReceiver = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            if (intent == null || intent.getAction() == null)
-                return;
-            switch (intent.getAction()) {
-                case Intent.ACTION_SCREEN_ON:
-                case Intent.ACTION_USER_PRESENT:
-                    mHandler.removeCallbacks(mEvaluateRunnable);
-                    evaluateState();
-                    break;
-                case Intent.ACTION_SCREEN_OFF:
-                    mHandler.removeCallbacks(mEvaluateRunnable);
-                    mHandler.postDelayed(mEvaluateRunnable, mConfig.fodScreenOffSettleMs);
-                    break;
-            }
-        }
-    };
-
-    private final DisplayManager.DisplayListener mDisplayListener =
-            new DisplayManager.DisplayListener() {
-                @Override
-                public void onDisplayChanged(int displayId) {
-                    if (displayId == Display.DEFAULT_DISPLAY)
-                        evaluateState();
-                }
-
-                @Override
-                public void onDisplayAdded(int displayId) {}
-
-                @Override
-                public void onDisplayRemoved(int displayId) {}
-            };
-
-    private final KeyguardManager.KeyguardLockedStateListener mKeyguardListener =
-            isKeyguardLocked -> {
-        Log.d(TAG, "Keyguard locked: " + isKeyguardLocked);
-        evaluateState();
     };
 
     public FodController(Context context, SehFingerprintClient client, Handler handler,
-            BiometricsConfig config) {
+            DisplayStateListener displayStateListener, BiometricsConfig config) {
         mContext = context;
         mClient = client;
         mHandler = handler;
+        mDisplayStateListener = displayStateListener;
         mConfig = config;
-        mDisplayManager = context.getSystemService(DisplayManager.class);
-        mKeyguardManager = context.getSystemService(KeyguardManager.class);
-        mPowerManager = context.getSystemService(PowerManager.class);
-        if (mPowerManager != null) {
-            mWakeLock = mPowerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, TAG + ":AodFast");
+        PowerManager pm = context.getSystemService(PowerManager.class);
+        if (pm != null) {
+            mWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, TAG + ":AodFast");
             mWakeLock.setReferenceCounted(false);
         } else {
             mWakeLock = null;
@@ -139,18 +92,56 @@ public class FodController implements SehFingerprintClient.Listener {
     }
 
     /**
-     * An AoD press was detected: start the AOD_FAST window, or restart
-     * its 5 s timer if it is already running.
+     * An AoD press was detected: start the AOD_FAST window, or restart its timer if already active.
      */
-    public void onAodPress() { onFingerprintGesture(); }
+    public void onAodPress() {
+        if (!mCurrentMode.isAodArmed()) {
+            Log.d(TAG, "AoD press ignored (mode " + mCurrentMode + ")");
+            return;
+        }
+        Log.i(TAG, "AoD press — AOD_FAST window (re)started");
+        mHandler.removeCallbacks(mAodFastTimeout);
+
+        if (mWakeLock != null) {
+            mWakeLock.acquire(mConfig.fodAodFastTimeoutMs);
+        }
+
+        transitionToState(FodMode.AOD_FAST);
+        mHandler.postDelayed(mAodFastTimeout, mConfig.fodAodFastTimeoutMs);
+    }
 
     private void notifyAod() {
         FodListener l = mFodListener;
         if (l == null)
             return;
-        final boolean armed =
-                mCurrentState == FodState.AOD_STRICT || mCurrentState == FodState.AOD_FAST;
-        l.onAodStateChanged(armed, mCurrentState == FodState.AOD_FAST);
+        l.onAodStateChanged(mCurrentMode.isAodArmed(), mCurrentMode == FodMode.AOD_FAST);
+    }
+
+    // ---- DisplayStateListener.OnDisplayStateChangedListener ----
+
+    @Override
+    public void onDisplayStateChanged(int displayState) {
+        evaluateState();
+    }
+
+    @Override
+    public void onScreenBroadcast(String action) {
+        switch (action) {
+            case Intent.ACTION_SCREEN_ON:
+            case Intent.ACTION_USER_PRESENT:
+                mHandler.removeCallbacks(mEvaluateRunnable);
+                evaluateState();
+                break;
+            case Intent.ACTION_SCREEN_OFF:
+                mHandler.removeCallbacks(mEvaluateRunnable);
+                mHandler.postDelayed(mEvaluateRunnable, mConfig.fodScreenOffSettleMs);
+                break;
+        }
+    }
+
+    @Override
+    public void onKeyguardLockedChanged(boolean isKeyguardLocked) {
+        evaluateState();
     }
 
     // ---- SehFingerprintClient.Listener ----
@@ -161,7 +152,7 @@ public class FodController implements SehFingerprintClient.Listener {
             return;
         // Force re-sending icon visibility to the new HAL instance.
         mLastIconVisible = null;
-        sendFodState(mCurrentState);
+        sendFodState(mCurrentMode);
         updateIconVisibility();
     }
 
@@ -182,8 +173,8 @@ public class FodController implements SehFingerprintClient.Listener {
     public void onFingerDown(int x, int y) {
         if (!mRunning)
             return;
-        Log.d(TAG, "onFingerDown (" + x + ", " + y + ") in state=" + mCurrentState);
-        if (mCurrentState == FodState.AOD_STRICT || mCurrentState == FodState.AOD_FAST) {
+        Log.d(TAG, "onFingerDown (" + x + ", " + y + ") in mode=" + mCurrentMode);
+        if (mCurrentMode.isAodArmed()) {
             onAodPress();
         }
         if (mFodListener != null) {
@@ -205,8 +196,8 @@ public class FodController implements SehFingerprintClient.Listener {
     public void onOpticalCaptureStarted() {
         if (!mRunning)
             return;
-        Log.d(TAG, "onOpticalCaptureStarted in state=" + mCurrentState);
-        if (mCurrentState == FodState.AOD_STRICT || mCurrentState == FodState.AOD_FAST) {
+        Log.d(TAG, "onOpticalCaptureStarted in mode=" + mCurrentMode);
+        if (mCurrentMode.isAodArmed()) {
             onAodPress();
         }
         if (mFodListener != null) {
@@ -240,18 +231,7 @@ public class FodController implements SehFingerprintClient.Listener {
             return;
         mRunning = true;
 
-        IntentFilter screenFilter = new IntentFilter();
-        screenFilter.addAction(Intent.ACTION_SCREEN_ON);
-        screenFilter.addAction(Intent.ACTION_SCREEN_OFF);
-        screenFilter.addAction(Intent.ACTION_USER_PRESENT);
-        mContext.registerReceiver(mScreenReceiver, screenFilter, Context.RECEIVER_NOT_EXPORTED);
-
-        mDisplayManager.registerDisplayListener(mDisplayListener, mHandler);
-
-        if (mKeyguardManager != null) {
-            mKeyguardManager.addKeyguardLockedStateListener(
-                    mContext.getMainExecutor(), mKeyguardListener);
-        }
+        mDisplayStateListener.addListener(this);
 
         Uri udfpsUri = Settings.Secure.getUriFor(SETTING_SCREEN_OFF_UDFPS);
         mUdfpsObserver = new ContentObserver(mHandler) {
@@ -281,23 +261,15 @@ public class FodController implements SehFingerprintClient.Listener {
             mWakeLock.release();
         }
 
-        mCurrentState = FodState.DISABLED;
-        sendFodState(FodState.DISABLED);
+        mCurrentMode = FodMode.DISABLED;
+        sendFodState(FodMode.DISABLED);
         notifyAod();
 
         mLastIconVisible = false;
         mClient.setFodIconVisible(false);
 
-        try {
-            mContext.unregisterReceiver(mScreenReceiver);
-        } catch (IllegalArgumentException ignored) {
-        }
+        mDisplayStateListener.removeListener(this);
 
-        mDisplayManager.unregisterDisplayListener(mDisplayListener);
-
-        if (mKeyguardManager != null) {
-            mKeyguardManager.removeKeyguardLockedStateListener(mKeyguardListener);
-        }
         if (mUdfpsObserver != null) {
             mContext.getContentResolver().unregisterContentObserver(mUdfpsObserver);
             mUdfpsObserver = null;
@@ -312,30 +284,14 @@ public class FodController implements SehFingerprintClient.Listener {
         evaluateState();
     }
 
-    private void onFingerprintGesture() {
-        if (mCurrentState != FodState.AOD_STRICT && mCurrentState != FodState.AOD_FAST) {
-            Log.d(TAG, "FP gesture ignored (state " + mCurrentState + ")");
-            return;
-        }
-        Log.i(TAG, "AoD press — AOD_FAST window (re)started");
-        mHandler.removeCallbacks(mAodFastTimeout);
-
-        if (mWakeLock != null) {
-            mWakeLock.acquire(mConfig.fodAodFastTimeoutMs);
-        }
-
-        transitionToState(FodState.AOD_FAST);
-        mHandler.postDelayed(mAodFastTimeout, mConfig.fodAodFastTimeoutMs);
-    }
-
     private void onUdfpsSettingChanged() {
         boolean enabled = isScreenOffUdfpsEnabled();
         Log.i(TAG, "Screen-Off UDFPS setting changed: " + enabled);
         mScreenOffUdfpsEnabled = enabled;
 
-        if (!enabled && (mCurrentState == FodState.AOD_STRICT || mCurrentState == FodState.AOD_FAST)
-                && getDisplayState() == Display.STATE_OFF) {
-            transitionToState(FodState.DISABLED);
+        if (!enabled && mCurrentMode.isAodArmed()
+                && mDisplayStateListener.getLiveDisplayState() == Display.STATE_OFF) {
+            transitionToState(FodMode.DISABLED);
         } else {
             evaluateState();
         }
@@ -349,48 +305,26 @@ public class FodController implements SehFingerprintClient.Listener {
 
         updateIconVisibility();
 
-        FodState desired = computeDesiredState();
-        if (desired == mCurrentState)
+        boolean biometricActive = mBiometricState != BiometricStateListener.STATE_IDLE;
+        FodMode desired = FodModePolicy.computeDesiredMode(
+                mDisplayStateListener.getLiveDisplayState(),
+                mDisplayStateListener.isInteractive(),
+                biometricActive,
+                mScreenOffUdfpsEnabled);
+        FodMode next = FodModePolicy.resolveEvaluation(mCurrentMode, desired);
+        if (next == mCurrentMode)
             return;
 
-        // The 5 s timeout, not a re-evaluation, moves AOD_FAST back to AOD_STRICT.
-        if (mCurrentState == FodState.AOD_FAST && desired == FodState.AOD_STRICT)
-            return;
-
-        transitionToState(desired);
-    }
-
-    private boolean computeDesiredIconVisible() {
-        if (mBiometricState == BiometricStateListener.STATE_IDLE) {
-            return false;
-        }
-
-        if (mCurrentState == FodState.AOD_FAST) {
-            return true;
-        }
-
-        int displayState = getDisplayState();
-        switch (displayState) {
-            case Display.STATE_ON:
-            case Display.STATE_VR:
-            case Display.STATE_DOZE:
-            case Display.STATE_DOZE_SUSPEND:
-                // AOSP renders the UDFPS icon in both screen-on and AoD states.
-                return true;
-
-            case Display.STATE_OFF:
-            case Display.STATE_UNKNOWN:
-            default:
-                // Panel is off; no icon is visible even when Screen-Off UDFPS is armed.
-                return false;
-        }
+        transitionToState(next);
     }
 
     private void updateIconVisibility() {
         if (!mRunning || !mClient.isConnected())
             return;
 
-        boolean visible = computeDesiredIconVisible();
+        boolean biometricActive = mBiometricState != BiometricStateListener.STATE_IDLE;
+        boolean visible = FodModePolicy.computeIconVisible(
+                mDisplayStateListener.getLiveDisplayState(), biometricActive, mCurrentMode);
         if (mLastIconVisible == null || mLastIconVisible != visible) {
             mLastIconVisible = visible;
             Log.i(TAG, "updateIconVisibility: " + visible);
@@ -398,50 +332,21 @@ public class FodController implements SehFingerprintClient.Listener {
         }
     }
 
-    private FodState computeDesiredState() {
-        boolean interactive = mPowerManager == null || mPowerManager.isInteractive();
-        switch (getDisplayState()) {
-            case Display.STATE_ON:
-            case Display.STATE_VR:
-                if (mBiometricState == BiometricStateListener.STATE_IDLE) {
-                    return FodState.DISABLED;
-                }
-                return interactive ? FodState.SCREEN_ON_FAST : FodState.AOD_STRICT;
+    private void transitionToState(FodMode newMode) {
+        FodMode oldMode = mCurrentMode;
+        mCurrentMode = newMode;
 
-            case Display.STATE_DOZE:
-            case Display.STATE_DOZE_SUSPEND:
-                return mBiometricState != BiometricStateListener.STATE_IDLE ? FodState.AOD_STRICT
-                                                                            : FodState.DISABLED;
-
-            case Display.STATE_OFF:
-                return (mScreenOffUdfpsEnabled
-                               && mBiometricState != BiometricStateListener.STATE_IDLE)
-                        ? FodState.AOD_STRICT
-                        : FodState.DISABLED;
-
-            case Display.STATE_UNKNOWN:
-            default:
-                return FodState.DISABLED;
-        }
-    }
-
-    private void transitionToState(FodState newState) {
-        FodState oldState = mCurrentState;
-        mCurrentState = newState;
-
-        if (oldState == FodState.AOD_FAST && newState != FodState.AOD_FAST) {
+        if (oldMode == FodMode.AOD_FAST && newMode != FodMode.AOD_FAST) {
             mHandler.removeCallbacks(mAodFastTimeout);
             if (mWakeLock != null && mWakeLock.isHeld()) {
                 mWakeLock.release();
             }
         }
 
-        Log.i(TAG, "FoD: " + oldState + " -> " + newState);
-        sendFodState(newState);
+        Log.i(TAG, "FoD: " + oldMode + " -> " + newMode);
+        sendFodState(newMode);
 
-        if (newState == FodState.SCREEN_ON_FAST
-                && (oldState == FodState.AOD_STRICT || oldState == FodState.AOD_FAST)
-                && mFodListener != null) {
+        if (newMode == FodMode.SCREEN_ON_FAST && oldMode.isAodArmed() && mFodListener != null) {
             mFodListener.onWokeFromAod();
         }
         notifyAod();
@@ -450,29 +355,8 @@ public class FodController implements SehFingerprintClient.Listener {
 
     // ---- HAL & system helpers ----
 
-    private void sendFodState(FodState state) {
-        int mode;
-        switch (state) {
-            case SCREEN_ON_FAST:
-                mode = 1;
-                break;
-            case AOD_STRICT:
-                mode = 2;
-                break;
-            case AOD_FAST:
-                mode = 3;
-                break;
-            case DISABLED:
-            default:
-                mode = 0;
-                break;
-        }
-        mClient.setFodEnable(mode);
-    }
-
-    private int getDisplayState() {
-        Display display = mDisplayManager.getDisplay(Display.DEFAULT_DISPLAY);
-        return display != null ? display.getState() : Display.STATE_UNKNOWN;
+    private void sendFodState(FodMode mode) {
+        mClient.setFodEnable(mode.halMode);
     }
 
     private boolean isScreenOffUdfpsEnabled() {

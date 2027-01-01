@@ -57,12 +57,13 @@ public class SamsungOpticalUdfpsService
     private final Runnable mDeferredKeyguardStartRunnable = this::startDeferredKeyguardSession;
 
     public SamsungOpticalUdfpsService(
-            Context context, FodController fod, FingerprintSensorInfo sensorInfo,
-            BiometricsConfig config) {
+            Context context, FodController fod, DisplayStateListener displayStateListener,
+            FingerprintSensorInfo sensorInfo, BiometricsConfig config) {
         Log.i(TAG, "SamsungOpticalUdfpsService is starting");
 
         mConfig = config;
         mFod = fod;
+        mDisplayStateListener = displayStateListener;
         mIsTablet = context.getResources().getConfiguration().smallestScreenWidthDp >= 600;
         mKeyguardManager = context.getSystemService(KeyguardManager.class);
         mPowerManager = context.getSystemService(PowerManager.class);
@@ -91,10 +92,9 @@ public class SamsungOpticalUdfpsService
 
         mFod.getClient().setMaskBrightness(Math.round(mUdfpsBrightness));
 
-        mDisplayStateListener = new DisplayStateListener(context, this);
         mMaskView.setDisplayStateListener(mDisplayStateListener);
         mBlackMaskView.setDisplayStateListener(mDisplayStateListener);
-        mDisplayStateListener.register();
+        mDisplayStateListener.addListener(this);
 
         mHbmController = new HbmController(
                 mMain, mMaskView, mDisplayStateListener, mFod.getClient(), this, config);
@@ -500,7 +500,7 @@ public class SamsungOpticalUdfpsService
         deliverTouchUpIfNeeded();
         releaseWakeLockNow();
         mFod.setFodListener(null);
-        mDisplayStateListener.unregister();
+        mDisplayStateListener.removeListener(this);
         mBlackMaskView.hide();
         mHbmController.destroy();
     }

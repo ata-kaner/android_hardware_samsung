@@ -38,6 +38,7 @@ public class SamsungBiometricService
 
     private BiometricsConfig mConfig;
     private SehFingerprintClient mClient;
+    private DisplayStateListener mDisplayStateListener;
     private BioStateListener mBioStateListener;
     private FodController mFod;
     private SamsungOpticalUdfpsService mOptical;
@@ -56,6 +57,8 @@ public class SamsungBiometricService
         Log.i(TAG, "SamsungBiometricService is alive");
         mConfig = BiometricsConfig.fromContext(this);
         DisplayBrightnessMonitor.getInstance().init(this, mConfig);
+        mDisplayStateListener = new DisplayStateListener(this);
+        mDisplayStateListener.register();
         mClient = new SehFingerprintClient(mMain);
         mClient.setListener(this);
         mClient.connect();
@@ -84,6 +87,10 @@ public class SamsungBiometricService
         if (mFod != null) {
             mFod.stop();
             mFod = null;
+        }
+        if (mDisplayStateListener != null) {
+            mDisplayStateListener.unregister();
+            mDisplayStateListener = null;
         }
         if (mClient != null) {
             mClient.setListener(null);
@@ -256,7 +263,7 @@ public class SamsungBiometricService
         int type = props.sensorType;
         Log.i(TAG, "Sensor id=" + props.sensorId + " type=" + type);
 
-        mFod = new FodController(this, mClient, mMain, mConfig);
+        mFod = new FodController(this, mClient, mMain, mDisplayStateListener, mConfig);
 
         DisplayManager dm = getSystemService(DisplayManager.class);
         Display display = dm != null ? dm.getDisplay(Display.DEFAULT_DISPLAY) : null;
@@ -276,7 +283,8 @@ public class SamsungBiometricService
                 Log.w(TAG, "Sensor info unavailable from HAL, using fallback until HAL connects");
                 info = FingerprintSensorInfo.createDefault(screen.x, screen.y, xdpi);
             }
-            mOptical = new SamsungOpticalUdfpsService(this, mFod, info, mConfig);
+            mOptical = new SamsungOpticalUdfpsService(
+                    this, mFod, mDisplayStateListener, info, mConfig);
         } else if (type != FingerprintSensorProperties.TYPE_UDFPS_ULTRASONIC) {
             Log.i(TAG, "Not an under-display sensor, nothing to do");
             mFod = null;

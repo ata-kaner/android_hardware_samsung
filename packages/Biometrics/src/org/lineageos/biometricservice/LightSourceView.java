@@ -8,7 +8,6 @@ package org.lineageos.biometricservice;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.Point;
@@ -169,32 +168,11 @@ public class LightSourceView extends SurfaceView implements SurfaceHolder.Callba
         mPosX = pos.x;
         mPosY = pos.y;
         mSize = mSensorInfo.sensorImageSize;
-        mPaint.setColor(parseLightColor(mSensorInfo.lightColor));
+        mPaint.setColor(mSensorInfo.getLightColorArgb());
         Slog.i(TAG,
                 "setLightSourceInfo: rotation=" + mLastRotation + " pos=(" + mPosX + "," + mPosY
                         + ") size=" + mSize + " color=0x"
                         + Integer.toHexString(mPaint.getColor()));
-    }
-
-    private int parseLightColor(String colorStr) {
-        if (colorStr != null && !colorStr.trim().isEmpty()) {
-            try {
-                String hex = colorStr.trim();
-                if (hex.startsWith("#")) {
-                    hex = hex.substring(1);
-                } else if (hex.startsWith("0x") || hex.startsWith("0X")) {
-                    hex = hex.substring(2);
-                }
-                if (hex.length() == 6) {
-                    hex = "FF" + hex;
-                }
-                return (int) Long.parseLong(hex, 16);
-            } catch (Exception e) {
-                Slog.w(TAG, "Failed to parse light color: " + colorStr + ", falling back to WHITE",
-                        e);
-            }
-        }
-        return Color.WHITE;
     }
 
     private void draw() {

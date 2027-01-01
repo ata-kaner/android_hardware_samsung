@@ -5,6 +5,7 @@
 
 package org.lineageos.biometricservice;
 
+import android.app.KeyguardManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -16,10 +17,12 @@ import android.os.PowerManager;
 import android.util.Log;
 import android.view.Display;
 
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+
 /**
- * Monitors default display power states and interactivity via {@link
- * DisplayManager.DisplayListener},
- * {@link PowerManager#isInteractive()}, and screen on/off broadcasts.
+ * Shared system monitor for default display power states, interactivity, screen broadcasts,
+ * and keyguard lock state.
  */
 public class DisplayStateListener implements DisplayManager.DisplayListener {
     private static final String TAG = "SB_DisplayStateListener";
@@ -32,13 +35,16 @@ public class DisplayStateListener implements DisplayManager.DisplayListener {
 
     public interface OnDisplayStateChangedListener {
         void onDisplayStateChanged(int displayState);
+        default void onScreenBroadcast(String action) {}
+        default void onKeyguardLockedChanged(boolean isKeyguardLocked) {}
     }
 
     private final Context mContext;
     private final DisplayManager mDisplayManager;
     private final PowerManager mPowerManager;
+    private final KeyguardManager mKeyguardManager;
     private final Handler mMain = new Handler(Looper.getMainLooper());
-    private final OnDisplayStateChangedListener mListener;
+    private final List<OnDisplayStateChangedListener> mListeners = new CopyOnWriteArrayList<>();
 
     private int mCurrentDisplayState = STATE_UNKNOWN;
     private boolean mCurrentInteractive;
@@ -49,16 +55,49 @@ public class DisplayStateListener implements DisplayManager.DisplayListener {
         public void onReceive(Context context, Intent intent) {
             if (intent == null || intent.getAction() == null)
                 return;
-            Log.d(TAG, "Screen broadcast: " + intent.getAction());
-            mMain.post(DisplayStateListener.this::updateState);
+            String action = intent.getAction();
+            Log.d(TAG, "Screen broadcast: " + action);
+            mMain.post(() -> {
+                updateState();
+                for (OnDisplayStateChangedListener l : mListeners) {
+                    l.onScreenBroadcast(action);
+                }
+            });
         }
     };
 
+    private final KeyguardManager.KeyguardLockedStateListener mKeyguardListener =
+            isKeyguardLocked -> {
+        Log.d(TAG, "Keyguard locked: " + isKeyguardLocked);
+        for (OnDisplayStateChangedListener l : mListeners) {
+            l.onKeyguardLockedChanged(isKeyguardLocked);
+        }
+    };
+
+    public DisplayStateListener(Context context) {
+        this(context, null);
+    }
+
     public DisplayStateListener(Context context, OnDisplayStateChangedListener listener) {
         mContext = context;
-        mListener = listener;
         mDisplayManager = context.getSystemService(DisplayManager.class);
         mPowerManager = context.getSystemService(PowerManager.class);
+        mKeyguardManager = context.getSystemService(KeyguardManager.class);
+        if (listener != null) {
+            mListeners.add(listener);
+        }
+    }
+
+    public void addListener(OnDisplayStateChangedListener listener) {
+        if (listener != null && !mListeners.contains(listener)) {
+            mListeners.add(listener);
+        }
+    }
+
+    public void removeListener(OnDisplayStateChangedListener listener) {
+        if (listener != null) {
+            mListeners.remove(listener);
+        }
     }
 
     // ---- Lifecycle ----
@@ -67,13 +106,20 @@ public class DisplayStateListener implements DisplayManager.DisplayListener {
         if (mRegistered)
             return;
         mRegistered = true;
-        mDisplayManager.registerDisplayListener(this, mMain);
+        if (mDisplayManager != null) {
+            mDisplayManager.registerDisplayListener(this, mMain);
+        }
 
         IntentFilter filter = new IntentFilter();
         filter.addAction(Intent.ACTION_SCREEN_ON);
         filter.addAction(Intent.ACTION_SCREEN_OFF);
         filter.addAction(Intent.ACTION_USER_PRESENT);
         mContext.registerReceiver(mScreenReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+
+        if (mKeyguardManager != null) {
+            mKeyguardManager.addKeyguardLockedStateListener(
+                    mContext.getMainExecutor(), mKeyguardListener);
+        }
 
         updateState();
     }
@@ -82,10 +128,15 @@ public class DisplayStateListener implements DisplayManager.DisplayListener {
         if (!mRegistered)
             return;
         mRegistered = false;
-        mDisplayManager.unregisterDisplayListener(this);
+        if (mDisplayManager != null) {
+            mDisplayManager.unregisterDisplayListener(this);
+        }
         try {
             mContext.unregisterReceiver(mScreenReceiver);
         } catch (IllegalArgumentException ignored) {
+        }
+        if (mKeyguardManager != null) {
+            mKeyguardManager.removeKeyguardLockedStateListener(mKeyguardListener);
         }
     }
 
@@ -114,8 +165,8 @@ public class DisplayStateListener implements DisplayManager.DisplayListener {
                             + stateToString(newState) + " (interactive=" + newInteractive + ")");
             mCurrentDisplayState = newState;
             mCurrentInteractive = newInteractive;
-            if (mListener != null) {
-                mListener.onDisplayStateChanged(mCurrentDisplayState);
+            for (OnDisplayStateChangedListener l : mListeners) {
+                l.onDisplayStateChanged(mCurrentDisplayState);
             }
         }
     }
@@ -127,6 +178,10 @@ public class DisplayStateListener implements DisplayManager.DisplayListener {
             mCurrentDisplayState = queryDisplayState();
         }
         return mCurrentDisplayState;
+    }
+
+    public int getLiveDisplayState() {
+        return queryDisplayState();
     }
 
     public boolean isScreenOn() { return getDisplayState() == STATE_ON; }
@@ -146,7 +201,14 @@ public class DisplayStateListener implements DisplayManager.DisplayListener {
         return mPowerManager != null && mPowerManager.isInteractive();
     }
 
+    public boolean isKeyguardLocked() {
+        return mKeyguardManager != null && mKeyguardManager.isKeyguardLocked();
+    }
+
     private int queryDisplayState() {
+        if (mDisplayManager == null) {
+            return STATE_UNKNOWN;
+        }
         Display display = mDisplayManager.getDisplay(Display.DEFAULT_DISPLAY);
         return display != null ? display.getState() : STATE_UNKNOWN;
     }

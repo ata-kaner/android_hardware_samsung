@@ -7,14 +7,15 @@ package org.lineageos.biometricservice;
 
 import android.graphics.Point;
 import android.util.Log;
-import android.view.Surface;
 
 /**
- * Optical fingerprint sensor geometry in display coordinates, accounting for screen rotation.
- * Coordinates are sourced from the vendor {@code ISehFingerprint} HAL.
+ * Optical fingerprint sensor geometry in display coordinates, delegating pure coordinate
+ * transforms and color parsing to {@link SensorGeometry}.
  */
 public class FingerprintSensorInfo {
     private static final String TAG = "SB_SensorInfo";
+
+    private final SensorGeometry mGeometry;
 
     /** Sensor center coordinates in natural (portrait) display orientation. */
     public final int sensorX;
@@ -28,20 +29,21 @@ public class FingerprintSensorInfo {
     }
 
     public FingerprintSensorInfo(int x, int y, int radius, int imageSize, String lightColor) {
-        sensorX = x;
-        sensorY = y;
-        sensorRadius = radius;
-        sensorImageSize = imageSize > 0 ? imageSize : radius * 2;
-        this.lightColor =
-                (lightColor != null && !lightColor.trim().isEmpty()) ? lightColor.trim() : "FFFFFF";
-        Log.i(TAG,
-                "sensor centre=(" + x + "," + y + ") radius=" + radius
-                        + " imageSize=" + sensorImageSize + " lightColor=" + this.lightColor);
+        this(new SensorGeometry(x, y, radius, imageSize, lightColor));
     }
 
-    /**
-     * Builds fallback sensor geometry from typical physical metrics if the HAL returns empty data.
-     */
+    private FingerprintSensorInfo(SensorGeometry geometry) {
+        mGeometry = geometry;
+        sensorX = geometry.sensorX;
+        sensorY = geometry.sensorY;
+        sensorRadius = geometry.sensorRadius;
+        sensorImageSize = geometry.sensorImageSize;
+        lightColor = geometry.lightColor;
+        Log.i(TAG,
+                "sensor centre=(" + sensorX + "," + sensorY + ") radius=" + sensorRadius
+                        + " imageSize=" + sensorImageSize + " lightColor=" + lightColor);
+    }
+
     public static FingerprintSensorInfo createDefault(
             int displayWidth, int displayHeight, float xdpi) {
         return createDefault(displayWidth, displayHeight, xdpi, null);
@@ -49,45 +51,20 @@ public class FingerprintSensorInfo {
 
     public static FingerprintSensorInfo createDefault(
             int displayWidth, int displayHeight, float xdpi, String lightColor) {
-        double mmToPx = (xdpi > 0.0f) ? (xdpi / 25.4) : (420.0 / 25.4);
-        int sensorX = displayWidth / 2;
-        int sensorY = (int) (displayHeight - (14.31 * mmToPx) - ((9.10 / 2.0) * mmToPx));
-        int imageSize = (int) (12.00 * mmToPx);
-        int radius = imageSize / 2;
+        SensorGeometry geometry =
+                SensorGeometry.createDefault(displayWidth, displayHeight, xdpi, lightColor);
         Log.w(TAG,
-                "Using default sensor geometry: centre=(" + sensorX + "," + sensorY
-                        + ") radius=" + radius);
-        return new FingerprintSensorInfo(sensorX, sensorY, radius, imageSize, lightColor);
+                "Using default sensor geometry: centre=(" + geometry.sensorX + ","
+                        + geometry.sensorY + ") radius=" + geometry.sensorRadius);
+        return new FingerprintSensorInfo(geometry);
     }
 
-    /**
-     * Returns the top-left corner of the sensor illumination bounding box for the given display
-     * size and surface rotation.
-     */
     public Point getSensorImagePoint(Point displaySize, int rotation) {
-        int half = sensorImageSize / 2;
-        int x;
-        int y;
+        int[] topLeft = mGeometry.getImageTopLeft(displaySize.x, displaySize.y, rotation);
+        return new Point(topLeft[0], topLeft[1]);
+    }
 
-        switch (rotation) {
-            case Surface.ROTATION_90:
-                x = sensorY - half;
-                y = displaySize.y - sensorX - half;
-                break;
-            case Surface.ROTATION_180:
-                x = displaySize.x - sensorX - half;
-                y = displaySize.y - sensorY - half;
-                break;
-            case Surface.ROTATION_270:
-                x = displaySize.x - sensorY - half;
-                y = sensorX - half;
-                break;
-            case Surface.ROTATION_0:
-            default:
-                x = sensorX - half;
-                y = sensorY - half;
-                break;
-        }
-        return new Point(x, y);
+    public int getLightColorArgb() {
+        return SensorGeometry.parseLightColorArgb(lightColor);
     }
 }
