@@ -19,47 +19,53 @@ import org.lineageos.biometricservice.optical.SamsungOpticalUdfpsService;
  * Controller for optical under-display fingerprint sensors.
  *
  * <p>Coordinates {@link FodController} with the optical overlay/HBM/illumination pipeline
- * ({@link SamsungOpticalUdfpsService}) and refreshes HAL display geometry and sensor info on
- * every HAL connect or display configuration change.
+ * ({@link SamsungOpticalUdfpsService}) and asynchronously refreshes HAL display geometry, sensor
+ * info, light-source mode, and target mask brightness on every HAL connect or display config
+ * change.
  */
 public final class OpticalUdfpsController implements UdfpsModeController {
     private static final String TAG = "SB_OpticalController";
 
     private final SehFingerprintClient mClient;
+    private final Handler mMain;
+    private final Handler mBgHandler;
     private final FodController mFod;
     private final SamsungOpticalUdfpsService mOptical;
     private Point mDisplaySize;
     private float mXDpi;
+    private volatile boolean mStopped;
+    private int mSyncGeneration;
 
     public OpticalUdfpsController(Context context, SehFingerprintClient client, Handler main,
-            DisplayStateListener displayStateListener, BiometricsConfig config,
+            Handler bgHandler, DisplayStateListener displayStateListener, BiometricsConfig config,
             Point initialDisplaySize, float initialXDpi) {
         mClient = client;
+        mMain = main;
+        mBgHandler = bgHandler;
         mDisplaySize = initialDisplaySize;
         mXDpi = initialXDpi;
 
         mFod = new FodController(context, client, main, displayStateListener, config);
 
-        if (mClient.isConnected()) {
-            mClient.updateDisplayInfo(mDisplaySize.x, mDisplaySize.y, mXDpi);
-        }
-        FingerprintSensorInfo info = mClient.isConnected() ? mClient.getSensorInfo() : null;
-        if (info == null || info.sensorRadius <= 0) {
-            Log.w(TAG, "Sensor info unavailable from HAL, using fallback until HAL connects");
-            info = FingerprintSensorInfo.createDefault(mDisplaySize.x, mDisplaySize.y, mXDpi);
-        }
-
+        // Start immediately with default fallback geometry so startup never blocks the main
+        // looper; syncHalDisplayAndSensorInfoAsync() immediately refreshes from HAL if connected.
+        FingerprintSensorInfo fallback =
+                FingerprintSensorInfo.createDefault(mDisplaySize.x, mDisplaySize.y, mXDpi);
         mOptical = new SamsungOpticalUdfpsService(
-                context, mFod, displayStateListener, info, config);
+                context, mFod, displayStateListener, fallback, config);
     }
 
     @Override
     public void start() {
         mFod.start();
+        if (mClient.isConnected()) {
+            syncHalDisplayAndSensorInfoAsync();
+        }
     }
 
     @Override
     public void stop() {
+        mStopped = true;
         mOptical.destroy();
         mFod.stop();
     }
@@ -68,7 +74,7 @@ public final class OpticalUdfpsController implements UdfpsModeController {
     public void onDisplayGeometryChanged(Point naturalSize, float naturalXDpi) {
         mDisplaySize = naturalSize;
         mXDpi = naturalXDpi;
-        syncHalDisplayAndSensorInfo();
+        syncHalDisplayAndSensorInfoAsync();
     }
 
     @Override
@@ -100,7 +106,7 @@ public final class OpticalUdfpsController implements UdfpsModeController {
 
     @Override
     public void onConnected() {
-        syncHalDisplayAndSensorInfo();
+        syncHalDisplayAndSensorInfoAsync();
         mFod.onConnected();
     }
 
@@ -135,15 +141,43 @@ public final class OpticalUdfpsController implements UdfpsModeController {
         mFod.onHbmChanged(enabled);
     }
 
-    private void syncHalDisplayAndSensorInfo() {
-        if (!mClient.isConnected() || mDisplaySize == null)
+    /**
+     * Offloads non-timing-critical HAL setup I/O (updateDisplayInfo -> set_fod_rect, sensor info,
+     * light-source capability, target nits, and mask_brightness write) to {@link #mBgHandler}.
+     */
+    private void syncHalDisplayAndSensorInfoAsync() {
+        if (mStopped || !mClient.isConnected() || mDisplaySize == null)
             return;
 
-        mClient.updateDisplayInfo(mDisplaySize.x, mDisplaySize.y, mXDpi);
-        FingerprintSensorInfo info = mClient.getSensorInfo();
-        if (info != null && info.sensorRadius > 0) {
-            mOptical.updateSensorInfo(info);
-        }
-        mOptical.onHalConnected();
+        final int gen = ++mSyncGeneration;
+        final int width = mDisplaySize.x;
+        final int height = mDisplaySize.y;
+        final float xdpi = mXDpi;
+
+        mBgHandler.post(() -> {
+            if (mStopped || !mClient.isConnected())
+                return;
+
+            mClient.updateDisplayInfo(width, height, xdpi);
+            FingerprintSensorInfo info = mClient.getSensorInfo();
+            boolean hwLightSource = mClient.isHwLightSourceSupported();
+            int targetNits = mClient.getSensorTargetNits();
+
+            mMain.post(() -> {
+                if (mStopped || gen != mSyncGeneration)
+                    return;
+                if (info != null && info.sensorRadius > 0) {
+                    mOptical.updateSensorInfo(info);
+                } else {
+                    Log.w(TAG, "HAL returned invalid sensor info; keeping previous geometry");
+                }
+                int maskBrightness = mOptical.applyHalOpticalConfig(hwLightSource, targetNits);
+                mBgHandler.post(() -> {
+                    if (!mStopped && mClient.isConnected()) {
+                        mClient.setMaskBrightness(maskBrightness);
+                    }
+                });
+            });
+        });
     }
 }

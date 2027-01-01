@@ -10,6 +10,7 @@ import android.hardware.biometrics.BiometricFingerprintConstants;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.util.Log;
 
 import org.lineageos.biometricservice.config.BiometricsConfig;
@@ -47,6 +48,7 @@ public class SamsungOpticalUdfpsService
     private float mUdfpsBrightness;
     private volatile boolean mUseHwLightSource;
     private boolean mDestroyed;
+    private long mFingerDownNanos;
 
     public SamsungOpticalUdfpsService(
             Context context, FodController fod, DisplayStateListener displayStateListener,
@@ -67,18 +69,13 @@ public class SamsungOpticalUdfpsService
         mMaskView = new MaskView(context, config);
         mBlackMaskView = new BlackMaskView(context, config);
 
-        mUseHwLightSource = mFod.getClient().isHwLightSourceSupported();
-        mMaskView.setUseHwLightSource(mUseHwLightSource);
-
-        mUdfpsBrightness = mMaskView.getDisplaySolution().getUdfpsBrightness(
-                mFod.getClient().getSensorTargetNits());
+        mUdfpsBrightness = mMaskView.getDisplaySolution().getUdfpsBrightness(-1);
         Log.i(TAG,
-                "UDFPS target brightness: " + mUdfpsBrightness
-                        + " hwLightSource=" + mUseHwLightSource + " tablet=" + isTablet);
+                "Initial UDFPS target brightness: " + mUdfpsBrightness
+                        + " tablet=" + isTablet);
 
         mMaskView.setUdfpsBrightness(mUdfpsBrightness);
         mMaskView.setSensorInfo(sensorInfo);
-        mFod.getClient().setMaskBrightness(Math.round(mUdfpsBrightness));
 
         mMaskView.setDisplayStateListener(mDisplayStateListener);
         mBlackMaskView.setDisplayStateListener(mDisplayStateListener);
@@ -117,20 +114,23 @@ public class SamsungOpticalUdfpsService
         mMaskView.setSensorInfo(sensorInfo);
     }
 
-    public void onHalConnected() {
-        if (mDestroyed)
-            return;
-        mUseHwLightSource = mFod.getClient().isHwLightSourceSupported();
-        mMaskView.setUseHwLightSource(mUseHwLightSource);
-        mStateMachine.setUseHwLightSource(mUseHwLightSource);
+    /**
+     * Applies HAL optical capabilities fetched off the main thread and returns the rounded target
+     * backlight level to write to {@code mask_brightness}.
+     */
+    public int applyHalOpticalConfig(boolean useHwLightSource, int targetNits) {
+        mUseHwLightSource = useHwLightSource;
+        mMaskView.setUseHwLightSource(useHwLightSource);
+        mStateMachine.setUseHwLightSource(useHwLightSource);
 
-        mUdfpsBrightness = mMaskView.getDisplaySolution().getUdfpsBrightness(
-                mFod.getClient().getSensorTargetNits());
+        mUdfpsBrightness = mMaskView.getDisplaySolution().getUdfpsBrightness(targetNits);
         mMaskView.setUdfpsBrightness(mUdfpsBrightness);
-        mFod.getClient().setMaskBrightness(Math.round(mUdfpsBrightness));
+        int rounded = Math.round(mUdfpsBrightness);
         Log.i(TAG,
-                "Refreshed optical HAL config: brightness=" + mUdfpsBrightness
-                        + " hwLightSource=" + mUseHwLightSource);
+                "Applied optical HAL config: brightness=" + mUdfpsBrightness
+                        + " (mask=" + rounded + ", targetNits=" + targetNits
+                        + ", hwLightSource=" + useHwLightSource + ")");
+        return rounded;
     }
 
     public void onHalDisconnected() {
@@ -145,6 +145,10 @@ public class SamsungOpticalUdfpsService
     public void onHbmChanged(boolean enabled) {
         if (mDestroyed)
             return;
+        if (enabled && mFingerDownNanos > 0L && Log.isLoggable(TAG, Log.DEBUG)) {
+            long elapsedUs = (SystemClock.elapsedRealtimeNanos() - mFingerDownNanos) / 1000L;
+            Log.d(TAG, "[latency] fingerDown -> onHbmChanged(true): " + elapsedUs + "us");
+        }
         mStateMachine.onHbmChanged(enabled);
     }
 
@@ -152,6 +156,7 @@ public class SamsungOpticalUdfpsService
     public void onFingerDown(int x, int y) {
         if (mDestroyed)
             return;
+        mFingerDownNanos = SystemClock.elapsedRealtimeNanos();
         Log.i(TAG,
                 "onFingerDown: (" + x + ", " + y
                         + ") [screenOn=" + mDisplayStateListener.isScreenOn()
@@ -165,6 +170,7 @@ public class SamsungOpticalUdfpsService
     public void onFingerUp() {
         if (mDestroyed)
             return;
+        mFingerDownNanos = 0L;
         mStateMachine.onFingerUp();
     }
 
@@ -322,10 +328,18 @@ public class SamsungOpticalUdfpsService
 
     @Override
     public void showCircle() {
+        long startNs = Log.isLoggable(TAG, Log.DEBUG) ? SystemClock.elapsedRealtimeNanos() : 0L;
         if (mUseHwLightSource) {
             mFod.getClient().setHwLightSource(true);
         } else {
             mMaskView.showCircle();
+        }
+        if (startNs > 0L) {
+            long nowNs = SystemClock.elapsedRealtimeNanos();
+            long callUs = (nowNs - startNs) / 1000L;
+            long sinceDownUs = mFingerDownNanos > 0L ? (nowNs - mFingerDownNanos) / 1000L : -1L;
+            Log.d(TAG, "[latency] showCircle (hw=" + mUseHwLightSource + "): call=" + callUs
+                    + "us, sinceFingerDown=" + sinceDownUs + "us");
         }
     }
 
@@ -341,10 +355,18 @@ public class SamsungOpticalUdfpsService
     @Override
     public void notifyTouchDown(boolean screenOnInteractive) {
         int alpha = mMaskView.getCurrentAlpha();
+        long startNs = Log.isLoggable(TAG, Log.DEBUG) ? SystemClock.elapsedRealtimeNanos() : 0L;
         Log.d(TAG,
                 "Delivering touch-down to HAL (alpha=" + alpha + ", screenOn="
                         + screenOnInteractive + ")");
         mFod.getClient().notifyTouchEvent(true, alpha, screenOnInteractive);
+        if (startNs > 0L) {
+            long nowNs = SystemClock.elapsedRealtimeNanos();
+            long callUs = (nowNs - startNs) / 1000L;
+            long sinceDownUs = mFingerDownNanos > 0L ? (nowNs - mFingerDownNanos) / 1000L : -1L;
+            Log.d(TAG, "[latency] notifyTouchDown: call=" + callUs
+                    + "us, sinceFingerDown=" + sinceDownUs + "us");
+        }
     }
 
     @Override

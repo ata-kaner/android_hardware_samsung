@@ -11,7 +11,6 @@ import android.hardware.display.DisplayManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
-import android.view.Display;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.WindowManager;
@@ -44,34 +43,28 @@ public final class MaskView implements DisplayBrightnessMonitor.OnBrightnessList
     // override name to "UdfpsControllerOverlay" so its BLAST layer still matches SurfaceFlinger.
     private static final String DIM_WINDOW_TITLE = "Dim Layer for UDFPS";
     private static final String CIRCLE_WINDOW_TITLE = "FP LightSource";
-    private static final String RR_LOCK_WINDOW_TITLE = "FP RefreshRateLock";
 
     private static final float BRIGHTNESS_CONTROL_FACTOR = 1.0f;
 
     private final Context mContext;
     private final BiometricsConfig mConfig;
     private final WindowManager mWm;
-    private final DisplayManager mDisplayManager;
     private final Handler mMain = new Handler(Looper.getMainLooper());
     private final DisplayBrightnessMonitor mDisplayBrightnessMonitor;
     private final DisplaySolution mDisplaySolution;
+    private final RefreshRateController mRefreshRateController;
 
     private DisplayStateListener mDisplayStateListener;
     private FrameLayout mRoot;
     private FrameLayout mCircleRoot;
     private View mDimView;
     private LightSourceView mLightSourceView;
-    private View mRrLockView;
     private FingerprintSensorInfo mSensorInfo;
     private volatile boolean mAdded;
     private boolean mCircleAdded;
     private boolean mUseHwLightSource;
-    private boolean mRrLockAdded;
-    private float mLockedRefreshRate;
     private float mUdfpsBrightness;
     private volatile int mCurrentAlpha;
-
-    private final Runnable mReleaseRrLockTimeout = this::removeRefreshRateLockWindow;
 
     public MaskView(Context context) {
         this(context, BiometricsConfig.fromContext(context));
@@ -81,7 +74,8 @@ public final class MaskView implements DisplayBrightnessMonitor.OnBrightnessList
         mContext = context;
         mConfig = config;
         mWm = context.getSystemService(WindowManager.class);
-        mDisplayManager = context.getSystemService(DisplayManager.class);
+        DisplayManager dm = context.getSystemService(DisplayManager.class);
+        mRefreshRateController = new RefreshRateController(context, mWm, dm, mMain, config);
         mDisplaySolution = new DisplaySolution(context, config);
         mDisplayBrightnessMonitor = DisplayBrightnessMonitor.getInstance();
         mDisplayBrightnessMonitor.init(context, config);
@@ -171,24 +165,23 @@ public final class MaskView implements DisplayBrightnessMonitor.OnBrightnessList
         runOnMain(() -> {
             if (mAdded)
                 return;
-            removeRefreshRateLockWindow();
+            mRefreshRateController.releaseHold();
             ensureView();
             if (mDimView != null) {
                 mDimView.setVisibility(View.VISIBLE);
             }
             updateBackgroundColor(-1);
-            mLockedRefreshRate = pickLockedRefreshRate();
+            float lockedRate = mRefreshRateController.selectLockedRefreshRate();
             try {
                 // Add dim layer first, then SW light-source circle above it.
-                mWm.addView(mRoot, buildLayoutParams(DIM_WINDOW_TITLE, mLockedRefreshRate));
+                mWm.addView(mRoot, buildLayoutParams(DIM_WINDOW_TITLE, lockedRate));
                 if (!mUseHwLightSource && mCircleRoot != null) {
-                    mWm.addView(mCircleRoot,
-                            buildLayoutParams(CIRCLE_WINDOW_TITLE, mLockedRefreshRate));
+                    mWm.addView(mCircleRoot, buildLayoutParams(CIRCLE_WINDOW_TITLE, lockedRate));
                     mCircleAdded = true;
                 }
                 mAdded = true;
                 Log.d(TAG,
-                        "MaskView added to WindowManager (rr=" + mLockedRefreshRate
+                        "MaskView added to WindowManager (rr=" + lockedRate
                                 + "Hz, hwLightSource=" + mUseHwLightSource + ")");
             } catch (Exception e) {
                 Log.e(TAG, "Failed to add mask view to WindowManager", e);
@@ -210,8 +203,8 @@ public final class MaskView implements DisplayBrightnessMonitor.OnBrightnessList
             if (mLightSourceView != null) {
                 mLightSourceView.hide();
             }
-            if (deferRefreshRateRelease && mLockedRefreshRate > 0.0f) {
-                addRefreshRateLockWindow(mLockedRefreshRate);
+            if (deferRefreshRateRelease) {
+                mRefreshRateController.acquireHold();
             }
             if (mCircleAdded && mCircleRoot != null) {
                 try {
@@ -238,7 +231,7 @@ public final class MaskView implements DisplayBrightnessMonitor.OnBrightnessList
     /** Called when hardware HBM ({@code actual_mask_brightness}) changes. */
     public void onHbmStateChanged(boolean enabled) {
         if (!enabled) {
-            runOnMain(this::removeRefreshRateLockWindow);
+            runOnMain(mRefreshRateController::releaseHold);
         }
     }
 
@@ -269,58 +262,6 @@ public final class MaskView implements DisplayBrightnessMonitor.OnBrightnessList
         }
     }
 
-    private float pickLockedRefreshRate() {
-        if (mDisplayManager == null)
-            return 0.0f;
-        Display display = mDisplayManager.getDisplay(Display.DEFAULT_DISPLAY);
-        if (display == null)
-            return 0.0f;
-        float currentRate = display.getRefreshRate();
-        return currentRate >= mConfig.hbmHighRefreshRateThreshold
-                ? mConfig.hbmHighRefreshRate
-                : mConfig.hbmLowRefreshRate;
-    }
-
-    private void addRefreshRateLockWindow(float refreshRate) {
-        if (mRrLockAdded || refreshRate <= 0.0f)
-            return;
-        if (mRrLockView == null) {
-            mRrLockView = new View(mContext);
-        }
-        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(0, 0,
-                WindowManager.LayoutParams.TYPE_DISPLAY_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
-                PixelFormat.TRANSLUCENT);
-        lp.privateFlags = WindowManager.LayoutParams.PRIVATE_FLAG_TRUSTED_OVERLAY;
-        lp.preferredRefreshRate = refreshRate;
-        lp.setTitle(RR_LOCK_WINDOW_TITLE);
-        try {
-            mWm.addView(mRrLockView, lp);
-            mRrLockAdded = true;
-            mMain.removeCallbacks(mReleaseRrLockTimeout);
-            mMain.postDelayed(mReleaseRrLockTimeout, mConfig.hbmRefreshRateReleaseTimeoutMs);
-            Log.d(TAG, "Holding refresh rate " + refreshRate + "Hz until HBM exits");
-        } catch (Exception e) {
-            Log.w(TAG, "Failed to add refresh-rate lock window", e);
-        }
-    }
-
-    private void removeRefreshRateLockWindow() {
-        mMain.removeCallbacks(mReleaseRrLockTimeout);
-        if (!mRrLockAdded || mRrLockView == null)
-            return;
-        try {
-            mWm.removeViewImmediate(mRrLockView);
-            Log.d(TAG, "Released deferred refresh-rate lock");
-        } catch (RuntimeException e) {
-            Log.w(TAG, "removing refresh-rate lock window failed", e);
-        } finally {
-            mRrLockAdded = false;
-        }
-    }
-
     private WindowManager.LayoutParams buildLayoutParams(String title, float preferredRefreshRate) {
         final int flags = WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
                 | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
@@ -339,9 +280,7 @@ public final class MaskView implements DisplayBrightnessMonitor.OnBrightnessList
         lp.layoutInDisplayCutoutMode =
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         lp.setFitInsetsTypes(0);
-        if (preferredRefreshRate > 0.0f) {
-            lp.preferredRefreshRate = preferredRefreshRate;
-        }
+        RefreshRateController.applyToLayoutParams(lp, preferredRefreshRate);
         lp.setTitle(title);
         return lp;
     }
@@ -354,7 +293,7 @@ public final class MaskView implements DisplayBrightnessMonitor.OnBrightnessList
 
         int rawBrightness = displayBrightness >= 0
                 ? displayBrightness
-                : mDisplayBrightnessMonitor.getCurrentBrightness();
+                : mDisplayBrightnessMonitor.getCachedBrightness();
         if (rawBrightness < 0) {
             rawBrightness = mConfig.defaultBrightness;
         }

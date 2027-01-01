@@ -13,6 +13,7 @@ import android.hardware.display.DisplayManager;
 import android.hardware.fingerprint.FingerprintSensorProperties;
 import android.hardware.fingerprint.FingerprintSensorPropertiesInternal;
 import android.os.Handler;
+import android.os.HandlerThread;
 import android.os.IBinder;
 import android.os.Looper;
 import android.util.Log;
@@ -42,6 +43,8 @@ public class SamsungBiometricService
 
     private final Handler mMain = new Handler(Looper.getMainLooper());
 
+    private HandlerThread mBgThread;
+    private Handler mBgHandler;
     private BiometricsConfig mConfig;
     private SehFingerprintClient mClient;
     private DisplayStateListener mDisplayStateListener;
@@ -60,6 +63,9 @@ public class SamsungBiometricService
     public void onCreate() {
         super.onCreate();
         Log.i(TAG, "SamsungBiometricService is alive");
+        mBgThread = new HandlerThread("SB_BgWorker");
+        mBgThread.start();
+        mBgHandler = new Handler(mBgThread.getLooper());
         mConfig = BiometricsConfig.fromContext(this);
         DisplayBrightnessMonitor.getInstance().init(this, mConfig);
         mDisplayStateListener = new DisplayStateListener(this);
@@ -96,6 +102,11 @@ public class SamsungBiometricService
         if (mClient != null) {
             mClient.setListener(null);
             mClient.disconnect();
+        }
+        if (mBgThread != null) {
+            mBgThread.quitSafely();
+            mBgThread = null;
+            mBgHandler = null;
         }
         super.onDestroy();
     }
@@ -249,10 +260,10 @@ public class SamsungBiometricService
 
         if (type == FingerprintSensorProperties.TYPE_UDFPS_OPTICAL) {
             mController = new OpticalUdfpsController(
-                    this, mClient, mMain, mDisplayStateListener, mConfig, screen, xdpi);
+                    this, mClient, mMain, mBgHandler, mDisplayStateListener, mConfig, screen, xdpi);
         } else if (type == FingerprintSensorProperties.TYPE_UDFPS_ULTRASONIC) {
             mController = new UltrasonicUdfpsController(
-                    this, mClient, mMain, mDisplayStateListener, mConfig, screen, xdpi);
+                    this, mClient, mMain, mBgHandler, mDisplayStateListener, mConfig, screen, xdpi);
         } else {
             Log.i(TAG, "Not an under-display sensor, nothing to do");
             mClient.setListener(null);

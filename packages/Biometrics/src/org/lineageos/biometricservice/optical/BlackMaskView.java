@@ -81,7 +81,7 @@ public final class BlackMaskView implements DisplayBrightnessMonitor.OnBrightnes
                 Log.d(TAG, "show: already showing");
                 return;
             }
-            mInitialBrightness = mBrightnessMonitor.getCurrentBrightness();
+            mInitialBrightness = mBrightnessMonitor.getCachedBrightness();
             mElapsedTimeoutMs = mConfig.blackMaskInitialTimeoutMs;
             ensureView();
             try {

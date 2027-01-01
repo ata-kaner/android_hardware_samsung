@@ -21,14 +21,17 @@ import org.lineageos.biometricservice.hal.SehFingerprintClient;
  */
 public final class UltrasonicUdfpsController implements UdfpsModeController {
     private final SehFingerprintClient mClient;
+    private final Handler mBgHandler;
     private final FodController mFod;
     private Point mDisplaySize;
     private float mXDpi;
+    private volatile boolean mStopped;
 
     public UltrasonicUdfpsController(Context context, SehFingerprintClient client, Handler main,
-            DisplayStateListener displayStateListener, BiometricsConfig config,
+            Handler bgHandler, DisplayStateListener displayStateListener, BiometricsConfig config,
             Point initialDisplaySize, float initialXDpi) {
         mClient = client;
+        mBgHandler = bgHandler;
         mFod = new FodController(context, client, main, displayStateListener, config);
         mDisplaySize = initialDisplaySize;
         mXDpi = initialXDpi;
@@ -36,12 +39,13 @@ public final class UltrasonicUdfpsController implements UdfpsModeController {
 
     @Override
     public void start() {
-        syncDisplayInfo();
+        syncDisplayInfoAsync();
         mFod.start();
     }
 
     @Override
     public void stop() {
+        mStopped = true;
         mFod.stop();
     }
 
@@ -49,7 +53,7 @@ public final class UltrasonicUdfpsController implements UdfpsModeController {
     public void onDisplayGeometryChanged(Point naturalSize, float naturalXDpi) {
         mDisplaySize = naturalSize;
         mXDpi = naturalXDpi;
-        syncDisplayInfo();
+        syncDisplayInfoAsync();
     }
 
     @Override
@@ -73,7 +77,7 @@ public final class UltrasonicUdfpsController implements UdfpsModeController {
 
     @Override
     public void onConnected() {
-        syncDisplayInfo();
+        syncDisplayInfoAsync();
         mFod.onConnected();
     }
 
@@ -101,9 +105,16 @@ public final class UltrasonicUdfpsController implements UdfpsModeController {
     @Override
     public void onHbmChanged(boolean enabled) {}
 
-    private void syncDisplayInfo() {
-        if (mClient.isConnected() && mDisplaySize != null) {
-            mClient.updateDisplayInfo(mDisplaySize.x, mDisplaySize.y, mXDpi);
-        }
+    private void syncDisplayInfoAsync() {
+        if (mStopped || !mClient.isConnected() || mDisplaySize == null)
+            return;
+        final int width = mDisplaySize.x;
+        final int height = mDisplaySize.y;
+        final float xdpi = mXDpi;
+        mBgHandler.post(() -> {
+            if (!mStopped && mClient.isConnected()) {
+                mClient.updateDisplayInfo(width, height, xdpi);
+            }
+        });
     }
 }

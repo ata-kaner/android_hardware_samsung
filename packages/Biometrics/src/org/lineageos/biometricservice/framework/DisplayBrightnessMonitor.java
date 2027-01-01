@@ -12,6 +12,7 @@ import android.hardware.display.DisplayManager;
 import android.os.Build;
 import android.os.FileObserver;
 import android.os.Handler;
+import android.os.HandlerThread;
 import android.os.Looper;
 import android.provider.Settings;
 import android.util.Log;
@@ -49,10 +50,12 @@ public final class DisplayBrightnessMonitor {
     public static DisplayBrightnessMonitor getInstance() { return InstanceHolder.INSTANCE; }
 
     private final Handler mHandler;
+    private final Handler mIoHandler;
     private String mBrightnessFilePath;
     private String mMaxBrightnessFilePath;
     private final List<OnBrightnessListener> mListeners = new CopyOnWriteArrayList<>();
     private final Runnable mDispatchRunnable = this::dispatchPendingBrightness;
+    private final Runnable mAsyncRefreshRunnable = this::refreshBrightness;
 
     private Context mContext;
     private DisplayManager mDisplayManager;
@@ -78,13 +81,16 @@ public final class DisplayBrightnessMonitor {
                 @Override
                 public void onDisplayChanged(int displayId) {
                     if (displayId == Display.DEFAULT_DISPLAY) {
-                        refreshBrightness();
+                        refreshBrightnessAsync();
                     }
                 }
             };
 
     public DisplayBrightnessMonitor(Looper looper) {
         mHandler = new Handler(looper);
+        HandlerThread ioThread = new HandlerThread("SB_BrightnessIo");
+        ioThread.start();
+        mIoHandler = new Handler(ioThread.getLooper());
         if ("qcom".equals(Build.HARDWARE)) {
             mBrightnessFilePath = "/sys/class/backlight/panel0-backlight/brightness";
         } else {
@@ -117,7 +123,7 @@ public final class DisplayBrightnessMonitor {
         }
         mDisplayManager = mContext.getSystemService(DisplayManager.class);
 
-        readSysfsMaxBrightness();
+        mIoHandler.post(this::readSysfsMaxBrightness);
 
         try {
             File brightnessFile = new File(mBrightnessFilePath);
@@ -138,7 +144,7 @@ public final class DisplayBrightnessMonitor {
         mContentObserver = new ContentObserver(mHandler) {
             @Override
             public void onChange(boolean selfChange) {
-                refreshBrightness();
+                refreshBrightnessAsync();
             }
         };
 
@@ -152,13 +158,13 @@ public final class DisplayBrightnessMonitor {
             Log.w(TAG, "Failed to register brightness content observer", e);
         }
 
-        refreshBrightness();
+        refreshBrightnessAsync();
     }
 
     public void setMaxBacklight(float maxBacklight) {
         if (maxBacklight > 0.0f && mMaxBacklight != maxBacklight) {
             mMaxBacklight = maxBacklight;
-            refreshBrightness();
+            refreshBrightnessAsync();
         }
     }
 
@@ -206,7 +212,7 @@ public final class DisplayBrightnessMonitor {
                     Log.w(TAG, "Failed to register DisplayManager brightness listener", e);
                 }
             }
-            refreshBrightness();
+            refreshBrightnessAsync();
         } else {
             if (mFileObserver != null && mFileObserverWatching) {
                 try {
@@ -228,6 +234,12 @@ public final class DisplayBrightnessMonitor {
     }
 
     // ---- Brightness dispatch ----
+
+    /** Refreshes brightness asynchronously on the brightness I/O thread. */
+    public void refreshBrightnessAsync() {
+        mIoHandler.removeCallbacks(mAsyncRefreshRunnable);
+        mIoHandler.post(mAsyncRefreshRunnable);
+    }
 
     public void refreshBrightness() {
         int mapped = queryBrightness();
@@ -334,6 +346,18 @@ public final class DisplayBrightnessMonitor {
         mCurrentBrightnessFloat =
                 Math.max(0.0f, Math.min(1.0f, raw / Math.max(1.0f, mMaxBacklight)));
         return raw;
+    }
+
+    /**
+     * Returns the most recently observed brightness without performing main-thread sysfs I/O
+     * when a cached value is already available; schedules an async refresh if uninitialized.
+     */
+    public int getCachedBrightness() {
+        int cached = mCurrentBrightness;
+        if (cached >= 0) {
+            return cached;
+        }
+        return getCurrentBrightness();
     }
 
     public int getCurrentBrightness() {

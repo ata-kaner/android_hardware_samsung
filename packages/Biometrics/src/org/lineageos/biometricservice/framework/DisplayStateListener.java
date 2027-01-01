@@ -152,7 +152,7 @@ public class DisplayStateListener implements DisplayManager.DisplayListener {
     public void onDisplayChanged(int displayId) {
         if (displayId == Display.DEFAULT_DISPLAY) {
             updateState();
-            DisplayBrightnessMonitor.getInstance().refreshBrightness();
+            DisplayBrightnessMonitor.getInstance().refreshBrightnessAsync();
         }
     }
 
