@@ -25,3 +25,17 @@ android_app {
     system_ext_specific: true,
     privapp_allowlist: "privapp-permissions-samsung-biometrics.xml",
 }
+
+java_test_host {
+    name: "SamsungBiometricServiceTests",
+    srcs: [
+        "src/org/lineageos/biometricservice/optical/AlphaCalculator.java",
+        "src/org/lineageos/biometricservice/sensor/FodModePolicy.java",
+        "src/org/lineageos/biometricservice/sensor/SensorGeometry.java",
+        "tests/src/**/*.java",
+    ],
+    static_libs: [
+        "junit",
+    ],
+    test_suites: ["general-tests"],
+}
