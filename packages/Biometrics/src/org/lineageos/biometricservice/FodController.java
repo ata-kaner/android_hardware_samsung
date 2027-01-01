@@ -11,7 +11,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.database.ContentObserver;
-import android.graphics.Rect;
 import android.hardware.biometrics.BiometricStateListener;
 import android.hardware.display.DisplayManager;
 import android.net.Uri;
@@ -64,7 +63,6 @@ public class FodController implements SehFingerprintClient.Listener {
     private int mBiometricState = BiometricStateListener.STATE_IDLE;
     private boolean mRunning;
 
-    private Rect mFodRect;
     private boolean mLastIconVisible = false;
 
     private ContentObserver mUdfpsObserver;
@@ -165,7 +163,6 @@ public class FodController implements SehFingerprintClient.Listener {
     public void onConnected() {
         if (!mRunning)
             return;
-        applyConfig();
         sendFodState(mCurrentState);
         updateIconVisibility();
         if (mFodListener != null) {
@@ -238,23 +235,6 @@ public class FodController implements SehFingerprintClient.Listener {
 
     // ---- Lifecycle ----
 
-    public void configure() {
-        if (mRunning && mClient.isConnected())
-            applyConfig();
-    }
-
-    public void configure(boolean ignored) { configure(); }
-
-    public void configure(Rect fodRect) {
-        mFodRect = fodRect;
-        if (mRunning && mClient.isConnected())
-            applyConfig();
-    }
-
-    public void configure(Rect fodRect, boolean ignored) { configure(fodRect); }
-
-    public void configure(Rect fodRect, boolean ignored1, boolean ignored2) { configure(fodRect); }
-
     public void start() {
         if (mRunning)
             return;
@@ -284,9 +264,6 @@ public class FodController implements SehFingerprintClient.Listener {
                 udfpsUri, false, mUdfpsObserver, UserHandle.USER_ALL);
 
         mScreenOffUdfpsEnabled = isScreenOffUdfpsEnabled();
-
-        mClient.setListener(this);
-        mClient.connect();
 
         evaluateState();
         Log.i(TAG, "started");
@@ -326,7 +303,6 @@ public class FodController implements SehFingerprintClient.Listener {
             mUdfpsObserver = null;
         }
 
-        mClient.disconnect();
         Log.i(TAG, "stopped");
     }
 
@@ -492,13 +468,6 @@ public class FodController implements SehFingerprintClient.Listener {
                 break;
         }
         mClient.setFodEnable(mode);
-    }
-
-    private void applyConfig() {
-        if (mFodRect != null) {
-            mClient.setFodRect(mFodRect);
-        }
-        updateIconVisibility();
     }
 
     private int getDisplayState() {

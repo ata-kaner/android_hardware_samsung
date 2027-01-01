@@ -30,6 +30,7 @@ public class SehFingerprintClient {
 
     public interface Listener {
         void onConnected();
+        default void onDisconnected() {}
         void onFingerDown(int x, int y);
         void onFingerUp();
         void onOpticalCaptureStarted();
@@ -122,6 +123,13 @@ public class SehFingerprintClient {
     public void disconnect() {
         mWanted = false;
         mHandler.removeCallbacks(mConnectRunnable);
+        ISehFingerprint hal = mHal;
+        if (hal != null) {
+            try {
+                hal.unregisterCallback(mCallback);
+            } catch (RemoteException | RuntimeException ignored) {
+            }
+        }
         teardownLocked();
     }
 
@@ -223,9 +231,6 @@ public class SehFingerprintClient {
 
     public boolean setMaskBrightness(int brightness) {
         ISehFingerprint hal = mHal;
-        if (hal == null) {
-            hal = getService();
-        }
         if (hal == null)
             return false;
         try {
@@ -239,9 +244,6 @@ public class SehFingerprintClient {
 
     public boolean isHbmEnabled() {
         ISehFingerprint hal = mHal;
-        if (hal == null) {
-            hal = getService();
-        }
         if (hal == null)
             return false;
         try {
@@ -254,9 +256,6 @@ public class SehFingerprintClient {
 
     public boolean notifyTouchEvent(boolean down, int currentAlpha, boolean screenOn) {
         ISehFingerprint hal = mHal;
-        if (hal == null) {
-            hal = getService();
-        }
         if (hal == null)
             return false;
         try {
@@ -270,9 +269,6 @@ public class SehFingerprintClient {
 
     public boolean isHwLightSourceSupported() {
         ISehFingerprint hal = mHal;
-        if (hal == null) {
-            hal = getService();
-        }
         if (hal == null)
             return false;
         try {
@@ -285,9 +281,6 @@ public class SehFingerprintClient {
 
     public boolean setHwLightSource(boolean enable) {
         ISehFingerprint hal = mHal;
-        if (hal == null) {
-            hal = getService();
-        }
         if (hal == null)
             return false;
         try {
@@ -299,16 +292,16 @@ public class SehFingerprintClient {
         }
     }
 
-    // ---- Static one-shot queries ----
+    // ---- Static one-shot queries (non-blocking) ----
 
     public static ISehFingerprint getService() {
         try {
-            IBinder binder = ServiceManager.getService(SERVICE_NAME);
+            IBinder binder = ServiceManager.checkService(SERVICE_NAME);
             if (binder != null) {
                 return ISehFingerprint.Stub.asInterface(binder);
             }
         } catch (Exception e) {
-            Log.w(TAG, "Failed to get " + SERVICE_NAME, e);
+            Log.w(TAG, "Failed to check " + SERVICE_NAME, e);
         }
         return null;
     }
@@ -327,9 +320,6 @@ public class SehFingerprintClient {
 
     public int getSensorTargetNits() {
         ISehFingerprint hal = mHal;
-        if (hal == null) {
-            hal = getService();
-        }
         if (hal == null)
             return -1;
         try {
@@ -354,9 +344,6 @@ public class SehFingerprintClient {
 
     public String getSensorLightColor() {
         ISehFingerprint hal = mHal;
-        if (hal == null) {
-            hal = getService();
-        }
         if (hal == null)
             return null;
         try {
@@ -406,6 +393,9 @@ public class SehFingerprintClient {
     private void onHalDied() {
         Log.w(TAG, SERVICE_NAME + " died");
         teardownLocked();
+        if (mListener != null) {
+            mListener.onDisconnected();
+        }
         if (mWanted) {
             mHandler.postDelayed(mConnectRunnable, DEATH_RETRY_MS);
         }

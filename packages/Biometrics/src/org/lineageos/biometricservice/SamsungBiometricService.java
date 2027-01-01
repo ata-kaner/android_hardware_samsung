@@ -8,7 +8,6 @@ package org.lineageos.biometricservice;
 import android.app.Service;
 import android.content.Intent;
 import android.graphics.Point;
-import android.graphics.Rect;
 import android.hardware.display.DisplayManager;
 import android.hardware.fingerprint.FingerprintSensorProperties;
 import android.hardware.fingerprint.FingerprintSensorPropertiesInternal;
@@ -30,7 +29,8 @@ import android.view.Display;
  */
 public class SamsungBiometricService
         extends Service implements BioStateListener.OnBiometricStateChangedListener,
-                                   BioStateListener.OnSensorPropertiesListener {
+                                   BioStateListener.OnSensorPropertiesListener,
+                                   SehFingerprintClient.Listener {
     private static final String TAG = "SB_Service";
 
     private final Handler mMain = new Handler(Looper.getMainLooper());
@@ -52,6 +52,7 @@ public class SamsungBiometricService
         Log.i(TAG, "SamsungBiometricService is alive");
         DisplayBrightnessMonitor.getInstance().init(this);
         mClient = new SehFingerprintClient(mMain);
+        mClient.setListener(this);
         mClient.connect();
         mBioStateListener = new BioStateListener(this, this, this);
         mBioStateListener.register();
@@ -80,6 +81,7 @@ public class SamsungBiometricService
             mFod = null;
         }
         if (mClient != null) {
+            mClient.setListener(null);
             mClient.disconnect();
         }
         super.onDestroy();
@@ -149,6 +151,71 @@ public class SamsungBiometricService
         mMain.post(() -> setupForSensor(props));
     }
 
+    // ---- SehFingerprintClient.Listener (main thread) ----
+
+    @Override
+    public void onConnected() {
+        if (mDestroyed)
+            return;
+        if (mFod != null) {
+            mFod.onConnected();
+        }
+    }
+
+    @Override
+    public void onDisconnected() {
+        if (mDestroyed)
+            return;
+        if (mFod != null) {
+            mFod.onDisconnected();
+        }
+    }
+
+    @Override
+    public void onFingerDown(int x, int y) {
+        if (mDestroyed)
+            return;
+        if (mFod != null) {
+            mFod.onFingerDown(x, y);
+        }
+    }
+
+    @Override
+    public void onFingerUp() {
+        if (mDestroyed)
+            return;
+        if (mFod != null) {
+            mFod.onFingerUp();
+        }
+    }
+
+    @Override
+    public void onOpticalCaptureStarted() {
+        if (mDestroyed)
+            return;
+        if (mFod != null) {
+            mFod.onOpticalCaptureStarted();
+        }
+    }
+
+    @Override
+    public void onOpticalCaptureFinished() {
+        if (mDestroyed)
+            return;
+        if (mFod != null) {
+            mFod.onOpticalCaptureFinished();
+        }
+    }
+
+    @Override
+    public void onHbmChanged(boolean enabled) {
+        if (mDestroyed)
+            return;
+        if (mFod != null) {
+            mFod.onHbmChanged(enabled);
+        }
+    }
+
     // ---- Sensor initialization (main thread) ----
 
     private void dispatchBioState() {
@@ -167,7 +234,6 @@ public class SamsungBiometricService
         Log.i(TAG, "Sensor id=" + props.sensorId + " type=" + type);
 
         mFod = new FodController(this, mClient, mMain);
-        mClient.setListener(mFod);
 
         DisplayManager dm = getSystemService(DisplayManager.class);
         Display display = dm != null ? dm.getDisplay(Display.DEFAULT_DISPLAY) : null;
@@ -182,14 +248,12 @@ public class SamsungBiometricService
                 Log.w(TAG, "Failed to get sensor info from HAL, using fallback");
                 info = FingerprintSensorInfo.createDefault(screen.x, screen.y, xdpi);
             }
-            mFod.configure();
             mOptical = new SamsungOpticalUdfpsService(this, mFod, info);
-        } else if (type == FingerprintSensorProperties.TYPE_UDFPS_ULTRASONIC) {
-            mFod.configure();
-        } else {
+        } else if (type != FingerprintSensorProperties.TYPE_UDFPS_ULTRASONIC) {
             Log.i(TAG, "Not an under-display sensor, nothing to do");
             mFod = null;
             mClient.setListener(null);
+            mClient.disconnect();
             return;
         }
 
