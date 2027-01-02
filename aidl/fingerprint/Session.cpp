@@ -78,6 +78,8 @@ ndk::ScopedAStatus Session::enroll(const HardwareAuthToken& hat,
         mHal.request(SEM_REQUEST_FORCE_CBGE, 1);
     }
 
+    mHal.request(FINGERPRINT_REQUEST_ENROLL_TYPE, 0);
+
     hw_auth_token_t authToken;
     translate(hat, authToken);
 
@@ -453,9 +455,9 @@ void Session::notify(const fingerprint_msg_t* msg) {
             mCb->onError(result, vendorCode);
         } break;
         case FINGERPRINT_ACQUIRED: {
+            int32_t acquiredInfo = msg->data.acquired.acquired_info;
             int32_t vendorCode = 0;
-            AcquiredInfo result =
-                    VendorAcquiredFilter(msg->data.acquired.acquired_info, &vendorCode);
+            AcquiredInfo result = VendorAcquiredFilter(acquiredInfo, &vendorCode);
             switch (result) {
                 case AcquiredInfo::GOOD:
                 case AcquiredInfo::PARTIAL:
@@ -465,10 +467,19 @@ void Session::notify(const fingerprint_msg_t* msg) {
                 case AcquiredInfo::TOO_FAST:
                     SehFingerprint::getInstance()->notifyOpticalCaptureFinished();
                     break;
+                case AcquiredInfo::VENDOR:
+                    if (acquiredInfo == SEM_FINGERPRINT_ACQUIRED_WET_FINGER ||
+                        acquiredInfo == SEM_FINGERPRINT_ACQUIRED_DUPLICATED_IMAGE ||
+                        acquiredInfo == SEM_FINGERPRINT_ACQUIRED_LIGHT_TOUCH ||
+                        acquiredInfo == SEM_FINGERPRINT_ACQUIRED_UNINTENDED_TOUCH) {
+                        SehFingerprint::getInstance()->notifyOpticalCaptureFinished();
+                    }
+                    break;
                 default:
                     break;
             }
-            LOG(DEBUG) << "onAcquired(" << static_cast<int>(result) << ")";
+            LOG(DEBUG) << "onAcquired(" << static_cast<int>(result)
+                       << ", vendorCode=" << vendorCode << ")";
             mCb->onAcquired(result, vendorCode);
         } break;
         case FINGERPRINT_TEMPLATE_ENROLLING:

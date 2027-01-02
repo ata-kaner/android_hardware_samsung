@@ -242,8 +242,9 @@ void Fingerprint::handleEvent(int eventCode) {
                     getInstance()
                             ->notifyOpticalCaptureFinished();
         } break;
-        case SEM_FINGERPRINT_EVENT_FINGER_LEAVE: {
-            LOG(DEBUG) << "SEM_FINGERPRINT_EVENT_FINGER_LEAVE";
+        case SEM_FINGERPRINT_EVENT_FINGER_LEAVE:
+        case SEM_FINGERPRINT_EVENT_FINGER_LEAVE_TIMEOUT: {
+            LOG(DEBUG) << "SEM_FINGERPRINT_EVENT_FINGER_LEAVE (" << eventCode << ")";
             auto seh = ::aidl::vendor::samsung::hardware::biometrics::fingerprint::SehFingerprint::
                     getInstance();
             seh->notifyOpticalCaptureFinished();
