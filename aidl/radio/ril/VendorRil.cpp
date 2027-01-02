@@ -10,8 +10,6 @@
 #include <android-base/logging.h>
 #include <dlfcn.h>
 
-#include <memory>
-
 namespace android::hardware::radio::samsung {
 
 namespace {
@@ -118,12 +116,16 @@ void VendorRil::dispatch(const SecRilFunctions* functions, RIL_SOCKET_ID socket,
         }
         return;
     }
-    auto* request = new Request{id, socket, std::move(callback)};
+    uintptr_t tokenId = 0;
     {
         std::lock_guard lock(mRequestsMutex);
-        mRequests.insert(request);
+        do {
+            tokenId = mNextToken++;
+        } while (tokenId == 0 || mRequests.find(tokenId) != mRequests.end());
+        mRequests.emplace(tokenId, Request{id, socket, std::move(callback)});
     }
-    functions->onRequest(id, const_cast<void*>(data), length, request, socket);
+    functions->onRequest(id, const_cast<void*>(data), length, reinterpret_cast<RIL_Token>(tokenId),
+                         socket);
 }
 
 RIL_RadioState VendorRil::radioState(RIL_SOCKET_ID socket) {
@@ -154,19 +156,22 @@ int VendorRil::clientHalVersion(RIL_SOCKET_ID socket) {
     return socket >= 0 && socket < RIL_SOCKET_NUM ? mClientHalVersion[socket].load() : 0;
 }
 
-VendorRil::Request* VendorRil::takeRequest(RIL_Token token) {
-    auto* request = static_cast<Request*>(token);
+std::optional<VendorRil::Request> VendorRil::takeRequest(RIL_Token token) {
+    const auto tokenId = reinterpret_cast<uintptr_t>(token);
     std::lock_guard lock(mRequestsMutex);
-    if (mRequests.erase(request) == 0) {
-        LOG(ERROR) << "Unknown RIL token " << token;
-        return nullptr;
+    const auto it = mRequests.find(tokenId);
+    if (it == mRequests.end()) {
+        LOG(ERROR) << "Unknown RIL token " << tokenId;
+        return std::nullopt;
     }
+    Request request = std::move(it->second);
+    mRequests.erase(it);
     return request;
 }
 
 void VendorRil::onRequestComplete(RIL_Token token, RIL_Errno error, void* response, size_t length) {
-    std::unique_ptr<Request> request(takeRequest(token));
-    if (request == nullptr) {
+    auto request = takeRequest(token);
+    if (!request) {
         return;
     }
     LOG(VERBOSE) << "Request " << request->id << " on socket " << request->socket
@@ -225,7 +230,15 @@ void VendorRil::schedule(Task task) {
 }
 
 void VendorRil::onRequestAck(RIL_Token token) {
-    LOG(VERBOSE) << "Request ack for token " << token;
+    const auto tokenId = reinterpret_cast<uintptr_t>(token);
+    std::lock_guard lock(mRequestsMutex);
+    const auto it = mRequests.find(tokenId);
+    if (it == mRequests.end()) {
+        LOG(WARNING) << "Request ack for unknown token " << tokenId;
+        return;
+    }
+    LOG(VERBOSE) << "Request " << it->second.id << " on socket " << it->second.socket
+                 << " acked (token " << tokenId << ")";
 }
 
 void VendorRil::timerLoop() {

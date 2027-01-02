@@ -10,12 +10,14 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstdint>
 #include <functional>
 #include <mutex>
+#include <optional>
 #include <queue>
 #include <string>
 #include <thread>
-#include <unordered_set>
+#include <unordered_map>
 #include <vector>
 
 namespace android::hardware::radio::samsung {
@@ -75,7 +77,7 @@ class VendorRil {
 
     void dispatch(const SecRilFunctions* functions, RIL_SOCKET_ID socket, int id, const void* data,
                   size_t length, ResponseCallback callback);
-    Request* takeRequest(RIL_Token token);
+    std::optional<Request> takeRequest(RIL_Token token);
     void schedule(Task task);
     void timerLoop();
 
@@ -84,7 +86,8 @@ class VendorRil {
     std::atomic<int> mClientHalVersion[RIL_SOCKET_NUM] = {};
 
     std::mutex mRequestsMutex;
-    std::unordered_set<Request*> mRequests;
+    std::unordered_map<uintptr_t, Request> mRequests;
+    uintptr_t mNextToken = 1;
 
     std::mutex mUnsolicitedMutex;
     UnsolicitedCallback mUnsolicited[RIL_SOCKET_NUM];
