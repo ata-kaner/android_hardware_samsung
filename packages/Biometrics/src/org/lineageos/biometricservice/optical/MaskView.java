@@ -53,6 +53,7 @@ public final class MaskView implements DisplayBrightnessMonitor.OnBrightnessList
     private final DisplayBrightnessMonitor mDisplayBrightnessMonitor;
     private final DisplaySolution mDisplaySolution;
     private final RefreshRateController mRefreshRateController;
+    private final DisplayColorController mDisplayColorController;
 
     private DisplayStateListener mDisplayStateListener;
     private FrameLayout mRoot;
@@ -76,6 +77,7 @@ public final class MaskView implements DisplayBrightnessMonitor.OnBrightnessList
         mWm = context.getSystemService(WindowManager.class);
         DisplayManager dm = context.getSystemService(DisplayManager.class);
         mRefreshRateController = new RefreshRateController(context, mWm, dm, mMain, config);
+        mDisplayColorController = new DisplayColorController(context, mMain, config);
         mDisplaySolution = new DisplaySolution(context, config);
         mDisplayBrightnessMonitor = DisplayBrightnessMonitor.getInstance();
         mDisplayBrightnessMonitor.init(context, config);
@@ -105,6 +107,9 @@ public final class MaskView implements DisplayBrightnessMonitor.OnBrightnessList
     public void setUseHwLightSource(boolean useHwLightSource) {
         runOnMain(() -> {
             mUseHwLightSource = useHwLightSource;
+            if (useHwLightSource) {
+                mDisplayColorController.restore();
+            }
             if (useHwLightSource && mCircleAdded && mCircleRoot != null) {
                 if (mLightSourceView != null) {
                     mLightSourceView.hide();
@@ -144,6 +149,7 @@ public final class MaskView implements DisplayBrightnessMonitor.OnBrightnessList
         runOnMain(() -> {
             if (mUseHwLightSource)
                 return;
+            mDisplayColorController.reassertSuppressed();
             ensureView();
             if (mLightSourceView != null) {
                 mLightSourceView.show();
@@ -172,6 +178,9 @@ public final class MaskView implements DisplayBrightnessMonitor.OnBrightnessList
             }
             updateBackgroundColor(-1);
             float lockedRate = mRefreshRateController.selectLockedRefreshRate();
+            if (!mUseHwLightSource) {
+                mDisplayColorController.suppress();
+            }
             try {
                 // Add dim layer first, then SW light-source circle above it.
                 mWm.addView(mRoot, buildLayoutParams(DIM_WINDOW_TITLE, lockedRate));
@@ -184,6 +193,7 @@ public final class MaskView implements DisplayBrightnessMonitor.OnBrightnessList
                         "MaskView added to WindowManager (rr=" + lockedRate
                                 + "Hz, hwLightSource=" + mUseHwLightSource + ")");
             } catch (Exception e) {
+                mDisplayColorController.restore();
                 Log.e(TAG, "Failed to add mask view to WindowManager", e);
             }
         });
@@ -221,6 +231,7 @@ public final class MaskView implements DisplayBrightnessMonitor.OnBrightnessList
                 Log.w(TAG, "removing dim window failed", e);
             } finally {
                 mAdded = false;
+                mDisplayColorController.restore();
             }
             Log.d(TAG,
                     "MaskView removed from WindowManager (deferRr=" + deferRefreshRateRelease

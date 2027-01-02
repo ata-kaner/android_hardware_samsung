@@ -39,6 +39,10 @@
     <item name="config_hbmLowRefreshRate" format="float" type="dimen">60.0</item>
     <integer name="config_hbmRefreshRateReleaseTimeoutMs">350</integer>
 
+    <!-- Temporary Night Light / Extra Dim suppression while optical HBM is active -->
+    <bool name="config_disableColorTransformsDuringHbm">true</bool>
+    <integer name="config_colorTransformRestoreSettleMs">50</integer>
+
     <!-- Optical session & HBM timings (milliseconds) -->
     <integer name="config_keyguardSessionStartDebounceMs">50</integer>
     <integer name="config_touchDownDeliveryDelayMs">34</integer>

@@ -42,6 +42,9 @@ public final class BiometricsConfig {
     public final float hbmLowRefreshRate;
     public final long hbmRefreshRateReleaseTimeoutMs;
 
+    public final boolean disableColorTransformsDuringHbm;
+    public final long colorTransformRestoreSettleMs;
+
     public final long keyguardSessionStartDebounceMs;
     public final long touchDownDeliveryDelayMs;
     public final long touchDownDeliveryDelayTabletHwLsMs;
@@ -74,6 +77,8 @@ public final class BiometricsConfig {
             float hbmHighRefreshRate,
             float hbmLowRefreshRate,
             long hbmRefreshRateReleaseTimeoutMs,
+            boolean disableColorTransformsDuringHbm,
+            long colorTransformRestoreSettleMs,
             long keyguardSessionStartDebounceMs,
             long touchDownDeliveryDelayMs,
             long touchDownDeliveryDelayTabletHwLsMs,
@@ -102,6 +107,8 @@ public final class BiometricsConfig {
         this.hbmHighRefreshRate = hbmHighRefreshRate;
         this.hbmLowRefreshRate = hbmLowRefreshRate;
         this.hbmRefreshRateReleaseTimeoutMs = hbmRefreshRateReleaseTimeoutMs;
+        this.disableColorTransformsDuringHbm = disableColorTransformsDuringHbm;
+        this.colorTransformRestoreSettleMs = colorTransformRestoreSettleMs;
         this.keyguardSessionStartDebounceMs = keyguardSessionStartDebounceMs;
         this.touchDownDeliveryDelayMs = touchDownDeliveryDelayMs;
         this.touchDownDeliveryDelayTabletHwLsMs = touchDownDeliveryDelayTabletHwLsMs;
@@ -151,6 +158,8 @@ public final class BiometricsConfig {
                 res.getFloat(R.dimen.config_hbmHighRefreshRate),
                 res.getFloat(R.dimen.config_hbmLowRefreshRate),
                 res.getInteger(R.integer.config_hbmRefreshRateReleaseTimeoutMs),
+                res.getBoolean(R.bool.config_disableColorTransformsDuringHbm),
+                res.getInteger(R.integer.config_colorTransformRestoreSettleMs),
                 res.getInteger(R.integer.config_keyguardSessionStartDebounceMs),
                 res.getInteger(R.integer.config_touchDownDeliveryDelayMs),
                 res.getInteger(R.integer.config_touchDownDeliveryDelayTabletHwLsMs),
@@ -184,6 +193,8 @@ public final class BiometricsConfig {
                 120.0f,
                 60.0f,
                 350L,
+                true,
+                50L,
                 50L,
                 34L,
                 66L,

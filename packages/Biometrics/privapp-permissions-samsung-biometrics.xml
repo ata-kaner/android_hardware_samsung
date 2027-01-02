@@ -5,6 +5,7 @@
 -->
 <permissions>
     <privapp-permissions package="org.lineageos.biometricservice">
+        <permission name="android.permission.CONTROL_DISPLAY_COLOR_TRANSFORMS"/>
         <permission name="android.permission.INTERACT_ACROSS_USERS"/>
     </privapp-permissions>
 </permissions>

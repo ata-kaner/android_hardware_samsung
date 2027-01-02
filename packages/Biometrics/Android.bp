@@ -30,6 +30,7 @@ java_test_host {
     name: "SamsungBiometricServiceTests",
     srcs: [
         "src/org/lineageos/biometricservice/optical/AlphaCalculator.java",
+        "src/org/lineageos/biometricservice/optical/DisplayColorSuppressor.java",
         "src/org/lineageos/biometricservice/optical/OpticalSessionStateMachine.java",
         "src/org/lineageos/biometricservice/sensor/FodModePolicy.java",
         "src/org/lineageos/biometricservice/sensor/SensorGeometry.java",
