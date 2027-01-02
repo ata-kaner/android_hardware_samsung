@@ -91,6 +91,8 @@ class SamsungHealth : public Health {
         battery_data_.UpdateErrWthm();
         if (charger_) {
             charger_->OnHealthInfoUpdate(*health_info);
+        } else {
+            battery_data_.UpdateLrpSysfs();
         }
     }
 

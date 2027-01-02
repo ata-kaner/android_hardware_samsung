@@ -6,10 +6,13 @@
 
 #define LOG_TAG "BatteryData"
 
+#include <aidl/android/hardware/thermal/IThermal.h>
 #include <android-base/file.h>
 #include <android-base/logging.h>
 #include <android-base/parseint.h>
 #include <android-base/strings.h>
+#include <android/binder_manager.h>
+#include <algorithm>
 #include <cmath>
 
 #include "samsung-health/BatteryData.h"
@@ -446,6 +449,45 @@ void BatteryData::UpdateErrWthm() {
             oldErrWthm = err_wthm;
         }
     }
+}
+
+void BatteryData::UpdateLrpSysfs() {
+    if (access(kLrpSysfs, W_OK) != 0) {
+        return;
+    }
+
+    ndk::SpAIBinder thermalBinder(
+            AServiceManager_checkService("android.hardware.thermal.IThermal/default"));
+    if (thermalBinder.get() == nullptr) {
+        return;
+    }
+
+    auto thermalSvc = ::aidl::android::hardware::thermal::IThermal::fromBinder(thermalBinder);
+    if (thermalSvc == nullptr) {
+        return;
+    }
+
+    std::vector<::aidl::android::hardware::thermal::Temperature> temps;
+    auto status = thermalSvc->getTemperaturesWithType(
+            ::aidl::android::hardware::thermal::TemperatureType::BATTERY, &temps);
+    if (!status.isOk() || temps.empty()) {
+        return;
+    }
+
+    bool found = false;
+    float maxTemp = 0.0f;
+    for (const auto& t : temps) {
+        if (!std::isfinite(t.value)) {
+            continue;
+        }
+        maxTemp = found ? std::max(maxTemp, t.value) : t.value;
+        found = true;
+    }
+    if (!found) {
+        return;
+    }
+
+    WriteSysfs(kLrpSysfs, std::to_string(static_cast<int>(maxTemp * 10.0f)));
 }
 
 void BatteryData::InitCableCount() {

@@ -34,6 +34,7 @@ class BatteryData {
 
     void RestoreErrWthm();
     void UpdateErrWthm();
+    void UpdateLrpSysfs();
     void InitCableCount();
 
     int GetBsoh();
@@ -67,6 +68,7 @@ class BatteryData {
 
     const char* kErrWthmSysfs = "/sys/class/power_supply/battery/err_wthm";
     const char* kErrWthmEfs = "/efs/Battery/err_wthm";
+    const char* kLrpSysfs = "/sys/class/power_supply/battery/lrp";
     const char* kCableCountEfs = "/efs/FactoryApp/batt_cable_count";
 
     const char* kStateOfHealthSysfs = "/sys/class/power_supply/battery/state_of_health";

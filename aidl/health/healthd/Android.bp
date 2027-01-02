@@ -21,7 +21,9 @@ cc_library {
 
     shared_libs: [
         "android.hardware.health-V5-ndk",
+        "android.hardware.thermal-V3-ndk",
         "libbase",
+        "libbinder_ndk",
         "libcrypto",
     ],
 }
