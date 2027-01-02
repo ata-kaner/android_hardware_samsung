@@ -25,6 +25,8 @@ class ChargingControl : public BnChargingControl {
     ndk::ScopedAStatus getChargingDeadline(int64_t* _aidl_return) override;
     ndk::ScopedAStatus getChargingLimit(ChargingLimitInfo* _aidl_return) override;
     ndk::ScopedAStatus setChargingLimit(const ChargingLimitInfo& limit) override;
+
+    binder_status_t dump(int fd, const char** args, uint32_t numArgs) override;
 };
 
 }  // namespace health
