@@ -7,8 +7,7 @@
 
 #include <aidl/vendor/lineage/health/BnFastCharge.h>
 
-#define AFC_DISABLE_NODE "/sys/class/sec/switch/afc_disable"
-#define PD_DISABLE_NODE "/sys/class/power_supply/battery/pd_disable"
+#include <string>
 
 namespace aidl {
 namespace vendor {
@@ -27,7 +26,16 @@ class FastCharge : public BnFastCharge {
     binder_status_t dump(int fd, const char** args, uint32_t numArgs) override;
 
   private:
-    int64_t mSupportedModes;
+    static bool waitForAccess(const char* path, int mode);
+    static bool probePdDisable();
+    static bool readDisableNode(const std::string& path, bool* disabled,
+                                ndk::ScopedAStatus* errorStatus);
+
+    int64_t mSupportedModes = 0;
+    std::string mAfcDisableNode;
+    bool mSupportsPdDisable = false;
+    bool mSupportsWirelessFastCharge = false;
+    bool mWirelessFastChargeEnabled = true;
 };
 
 }  // namespace health
