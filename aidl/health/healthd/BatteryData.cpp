@@ -12,6 +12,9 @@
 #include <android-base/parseint.h>
 #include <android-base/strings.h>
 #include <android/binder_manager.h>
+#include <android/hardware/thermal/1.0/types.h>
+#include <android/hardware/thermal/2.0/IThermal.h>
+#include <vendor/samsung/hardware/thermal/1.0/ISehThermal.h>
 #include <algorithm>
 #include <cmath>
 
@@ -451,43 +454,120 @@ void BatteryData::UpdateErrWthm() {
     }
 }
 
-void BatteryData::UpdateLrpSysfs() {
-    if (access(kLrpSysfs, W_OK) != 0) {
-        return;
-    }
+namespace {
 
+bool TryReadAidlSkinTemp(float* out_max_temp) {
     ndk::SpAIBinder thermalBinder(
             AServiceManager_checkService("android.hardware.thermal.IThermal/default"));
     if (thermalBinder.get() == nullptr) {
-        return;
+        return false;
     }
 
     auto thermalSvc = ::aidl::android::hardware::thermal::IThermal::fromBinder(thermalBinder);
     if (thermalSvc == nullptr) {
-        return;
+        return false;
     }
 
     std::vector<::aidl::android::hardware::thermal::Temperature> temps;
     auto status = thermalSvc->getTemperaturesWithType(
             ::aidl::android::hardware::thermal::TemperatureType::SKIN, &temps);
     if (!status.isOk() || temps.empty()) {
-        return;
+        return false;
     }
 
     bool found = false;
-    float maxTemp = 0.0f;
+    float max_temp = 0.0f;
     for (const auto& t : temps) {
         if (!std::isfinite(t.value)) {
             continue;
         }
-        maxTemp = found ? std::max(maxTemp, t.value) : t.value;
+        max_temp = found ? std::max(max_temp, t.value) : t.value;
         found = true;
     }
     if (!found) {
+        return false;
+    }
+    *out_max_temp = max_temp;
+    return true;
+}
+
+bool TryReadHidlSkinTemp(float* out_max_temp) {
+    using ::android::hardware::hidl_vec;
+    using ::android::hardware::thermal::V1_0::ThermalStatus;
+    using ::android::hardware::thermal::V1_0::ThermalStatusCode;
+    using ::vendor::samsung::hardware::thermal::V1_0::ISehThermal;
+    using ::vendor::samsung::hardware::thermal::V1_0::SehTemperature;
+    using ::vendor::samsung::hardware::thermal::V1_0::SehTemperatureType;
+    using ::vendor::samsung::hardware::thermal::V1_0::SehTempScope;
+
+    constexpr float kMinTemp = static_cast<float>(SehTempScope::VALID_MIN) / 10.0f;
+    constexpr float kMaxTemp = static_cast<float>(SehTempScope::VALID_MAX) / 10.0f;
+
+    auto sehThermal = ISehThermal::tryGetService();
+    if (sehThermal != nullptr) {
+        bool found = false;
+        float max_temp = 0.0f;
+        auto ret = sehThermal->sehGetTypeTemperatures(
+                SehTemperatureType::SKIN,
+                [&](const ThermalStatus& status, const hidl_vec<SehTemperature>& temps) {
+                    if (status.code != ThermalStatusCode::SUCCESS) {
+                        return;
+                    }
+                    for (const auto& t : temps) {
+                        if (!std::isfinite(t.value) || t.value < kMinTemp || t.value > kMaxTemp) {
+                            continue;
+                        }
+                        max_temp = found ? std::max(max_temp, t.value) : t.value;
+                        found = true;
+                    }
+                });
+        if (ret.isOk() && found) {
+            *out_max_temp = max_temp;
+            return true;
+        }
+    }
+
+    auto hidlThermal = ::android::hardware::thermal::V2_0::IThermal::tryGetService();
+    if (hidlThermal != nullptr) {
+        bool found = false;
+        float max_temp = 0.0f;
+        auto ret = hidlThermal->getCurrentTemperatures(
+                true, ::android::hardware::thermal::V2_0::TemperatureType::SKIN,
+                [&](const ThermalStatus& status,
+                    const hidl_vec<::android::hardware::thermal::V2_0::Temperature>& temps) {
+                    if (status.code != ThermalStatusCode::SUCCESS) {
+                        return;
+                    }
+                    for (const auto& t : temps) {
+                        if (!std::isfinite(t.value)) {
+                            continue;
+                        }
+                        max_temp = found ? std::max(max_temp, t.value) : t.value;
+                        found = true;
+                    }
+                });
+        if (ret.isOk() && found) {
+            *out_max_temp = max_temp;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+}  // namespace
+
+void BatteryData::UpdateLrpSysfs() {
+    if (access(kLrpSysfs, W_OK) != 0) {
         return;
     }
 
-    WriteSysfs(kLrpSysfs, std::to_string(static_cast<int>(maxTemp * 10.0f)));
+    float max_temp = 0.0f;
+    if (!TryReadAidlSkinTemp(&max_temp) && !TryReadHidlSkinTemp(&max_temp)) {
+        return;
+    }
+
+    WriteSysfs(kLrpSysfs, std::to_string(static_cast<int>(max_temp * 10.0f)));
 }
 
 void BatteryData::InitCableCount() {

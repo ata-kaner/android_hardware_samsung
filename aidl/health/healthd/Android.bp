@@ -22,8 +22,13 @@ cc_library {
     shared_libs: [
         "android.hardware.health-V5-ndk",
         "android.hardware.thermal-V3-ndk",
+        "android.hardware.thermal@1.0",
+        "android.hardware.thermal@2.0",
         "libbase",
         "libbinder_ndk",
         "libcrypto",
+        "libhidlbase",
+        "libutils",
+        "vendor.samsung.hardware.thermal@1.0",
     ],
 }
