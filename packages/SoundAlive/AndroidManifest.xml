@@ -35,7 +35,7 @@
                 android:value="com.android.settings.category.ia.sound" />
             <meta-data
                 android:name="com.android.settings.group_key"
-                android:value="system_sounds_and_vibrations_category" />
+                android:value="audio_category" />
         </activity>
 
         <activity
