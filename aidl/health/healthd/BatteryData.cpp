@@ -469,7 +469,7 @@ void BatteryData::UpdateLrpSysfs() {
 
     std::vector<::aidl::android::hardware::thermal::Temperature> temps;
     auto status = thermalSvc->getTemperaturesWithType(
-            ::aidl::android::hardware::thermal::TemperatureType::BATTERY, &temps);
+            ::aidl::android::hardware::thermal::TemperatureType::SKIN, &temps);
     if (!status.isOk() || temps.empty()) {
         return;
     }
