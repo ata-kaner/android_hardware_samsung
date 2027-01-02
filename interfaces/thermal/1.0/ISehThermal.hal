@@ -1,0 +1,24 @@
+/*
+ * Copyright (C) 2026 The LineageOS Project
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package vendor.samsung.hardware.thermal@1.0;
+
+import android.hardware.thermal@1.0::ThermalStatus;
+import android.hardware.thermal@2.0::IThermal;
+import ISehThermalChangedCallback;
+
+interface ISehThermal extends android.hardware.thermal@2.0::IThermal {
+    sehGetTemperatures() generates (ThermalStatus status, vec<SehTemperature> temperatures);
+
+    sehGetTypeTemperatures(SehTemperatureType type)
+        generates (ThermalStatus status, vec<SehTemperature> temperatures);
+
+    sehRegisterThermalChangedCallback(ISehThermalChangedCallback callback)
+        generates (ThermalStatus status);
+
+    sehUnregisterThermalChangedCallback(ISehThermalChangedCallback callback)
+        generates (ThermalStatus status);
+};

@@ -1,0 +1,11 @@
+/*
+ * Copyright (C) 2026 The LineageOS Project
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package vendor.samsung.hardware.thermal@1.0;
+
+interface ISehThermalChangedCallback {
+    oneway notifyTemperatures(vec<SehTemperature> temperatures);
+};
